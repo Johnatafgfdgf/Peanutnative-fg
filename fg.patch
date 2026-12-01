@@ -31316,3 +31316,41 @@ index 0000000..8821cd2
 +
 +if __name__ == "__main__":
 +    main()
+
+
+# Keep frame generation paced to the physical display refresh, not the game's FPS cap.
+diff --git a/dm/gfx/vk_android/vka_framegen.c b/dm/gfx/vk_android/vka_framegen.c
+--- a/dm/gfx/vk_android/vka_framegen.c
++++ b/dm/gfx/vk_android/vka_framegen.c
+@@ -258,6 +258,9 @@
+     // The window's frame rate: a shorter output period at once, a longer one only after it held for 2 s. DKB switches its own present interval between 1 and 2 (60 and
+     // 30 fps) many times a minute, and each switch would change the panel's mode (120 <-> 60 Hz); the generated frames are paced by hold, not by the panel's rate
++    // For LSFG, the output target is the display refresh. The game's own FPS cap only controls how often source frames arrive.
++    uint64_t rns = VKA_ENV("DM_VK_FG_REFRESH_CAP", 1) ? vka_refresh_ns() : 0;
++    if (rns) target = (int)(1e9 / (double)rns + 0.5);
+     double want = target > 0 ? 1.0 / target : period / (mult < 2 ? 2 : mult > 4 ? 4 : mult), tnow = mono_s();
+@@ -290,7 +293,6 @@
+     F.pacer.decoupled = &nxhost_fps_decoupled && nxhost_fps_decoupled();   // the game's speed follows its measured rate (hle_fpslock.c sead_rate), not only held by the limiter
+     F.pacer.min_base = (float)VKA_ENV("DM_LSFG_MIN_FPS", 30);   // its floor (live)
+     // DM_VK_FG_REFRESH_CAP=0: no cap (a driver whose display timing reports a refresh the panel does not run at)
+-    uint64_t rns = VKA_ENV("DM_VK_FG_REFRESH_CAP", 1) ? vka_refresh_ns() : 0;
+     uint64_t count = F.count;
+     // PEANUTS(upstream-candidate): break FIFO/display_timing slowdown feedback loop in vka_fg_pace_step
+     vka_fg_pace_out po = vka_fg_pace_step(&F.pacer, &F.count, &F.warm_streak, LSFG_MAX_GENERATIONS, mult, target, period, rns, mono_s(), F.prev_ng, acq_s, game_wait_s);
+
+diff --git a/dm/gfx/vk_android/vka_fg_pace.h b/dm/gfx/vk_android/vka_fg_pace.h
+--- a/dm/gfx/vk_android/vka_fg_pace.h
++++ b/dm/gfx/vk_android/vka_fg_pace.h
+@@ -38,7 +38,10 @@ static inline vka_fg_pace_out vka_fg_pace_step(lsfg_pacer *pacer, uint64_t *count, uint32_t *warm_streak,
+     size_t ng = o.warm && *warm_streak >= 2 ? plan.generations : 0;
+     if (ng > capacity) ng = capacity;
+-    if (ng && rns && period > 0) {
++    // The target-rate pacer distributes fractional output frames across source frames. A per-source-frame
++    // refresh ceiling here truncated that distribution (for example 33 FPS on a 120 Hz display) and
++    // could make generation stop even though the average target is within the display refresh.
++    if (ng && rns && period > 0 && target <= 0) {
+         double gp = pacer->smoothed_interval > period ? pacer->smoothed_interval : period;
+         double n = gp * 1e9 / (double)rns;   // refreshes in a game frame (60 fps on 120.46 Hz: 2.01; on 60.00 Hz: 1.00)
+         size_t fit = n < 1.9 ? 0 : (size_t)(n + 0.1) - 1;
+         if (ng > fit) { ng = fit; o.capped = 1; pacer->issued = ng; }   // the pacer counts what was generated (its unloaded rate is measured on frames without)
+@@ -0,0 +0,0 @@
