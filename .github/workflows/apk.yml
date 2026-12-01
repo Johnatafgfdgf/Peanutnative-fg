@@ -1,12 +1,9 @@
-# Peanuts Native 0.1.9-1 + the frame generation (LSFG) fixes: tests and a new APK, built on GitHub's computers.
-# What it needs in your repository: this file (.github/workflows/apk.yml) and fg.patch (next to README, in the root of the repository). Nothing else.
-# How to run: Actions tab > "Peanuts FG APK" > Run workflow. The APK appears on the Releases page of the repository (a "fg-<number>" pre-release) and in the
-# run's Artifacts. It installs BESIDE the Peanuts Native you have (its own app: dev.nxnative.android.<app_id>), so your games and saves there are untouched.
-name: Peanuts FG APK
+# Stock Peanuts Native plus the experimental patch. Builds every release profile.
+name: Peanuts Next APK
 
 on:
   push:
-    branches: [main]
+    branches: [peanuts-next]
     paths:
       - .github/workflows/apk.yml
       - fg.patch
@@ -15,10 +12,10 @@ on:
       app_id:
         description: 'The app name suffix: lower-case letters and digits (the app is dev.nxnative.android.<this>)'
         required: false
-        default: 'fgtest'
+        default: 'nexttest'
 
 permissions:
-  contents: write
+  contents: read
 
 defaults:
   run:
@@ -59,7 +56,12 @@ jobs:
         run: python3 peanuts/tests/test_lsfg.py
       - name: The pacing test
         working-directory: src/dm/host/tests
-        run: make android-fgpace
+        run: make android-fgpace android-panel
+      - name: Check the release title list and runtime profile equivalence
+        working-directory: src
+        run: |
+          python3 dm/tools/tests/test_android_games.py
+          sh peanuts/scripts/check-runtime-profile.sh
 
   apk:
     name: The APK
@@ -135,7 +137,7 @@ jobs:
         env:
           APP_ID: ${{ inputs.app_id }}
         run: |
-          args=(-PnxApp=peanuts -PnxAppId="${APP_ID:-fgtest}" -PnxLabel="Peanuts FG" -PnxPackStage="$HOME/stage-work/stage")
+          args=(-PnxApp=peanuts -PnxAppId="${APP_ID:-nexttest}" -PnxLabel="Peanuts Next" -PnxPackStage="$HOME/stage-work/stage")
           chmod +x ./gradlew
           ./gradlew --no-daemon --stacktrace apk "${args[@]}"
           ls -la out
@@ -143,21 +145,33 @@ jobs:
         working-directory: src/android/app
         run: |
           python3 - <<'PY'
-          import pathlib, sys, zipfile
+          import importlib.util, pathlib, zipfile
           props = pathlib.Path("gradle.properties").read_text()
           line = next((x for x in props.splitlines() if x.startswith("nxGames=")), None)
           if line is None:
               raise SystemExit("gradle.properties has no nxGames list")
           games = [x.strip() for x in line.split("=", 1)[1].split(",") if x.strip()]
+          release = pathlib.Path("../../peanuts/release-titles.txt")
+          expected = {line.split()[0] for line in release.read_text().splitlines()
+                      if line.strip() and not line.lstrip().startswith("#")}
+          if set(games) != expected or len(games) != len(expected):
+              raise SystemExit("Gradle's title list differs from the release list")
+          gen_path = pathlib.Path("../../dm/peanuts/profile/gen_runtime_profile.py").resolve()
+          spec = importlib.util.spec_from_file_location("gen_runtime_profile", gen_path)
+          gen = importlib.util.module_from_spec(spec)
+          spec.loader.exec_module(gen)
           apks = list(pathlib.Path("out").glob("*.apk"))
           if len(apks) != 1:
               raise SystemExit(f"Expected exactly one APK, found {len(apks)}")
           with zipfile.ZipFile(apks[0]) as apk:
-              entries = set(apk.namelist())
-          missing = [g for g in games if f"assets/profiles/{g}.profile.bin" not in entries]
-          if missing:
-              raise SystemExit("APK is missing runtime profiles: " + ", ".join(missing))
-          print(f"Verified {len(games)} runtime profiles, including Mario Kart 8 Deluxe.")
+              expected_paths = {f"assets/profiles/{g}.profile.bin" for g in games}
+              actual_paths = {p for p in apk.namelist() if p.startswith("assets/profiles/") and p.endswith(".profile.bin")}
+              if actual_paths != expected_paths:
+                  raise SystemExit(f"Profile assets differ: missing {sorted(expected_paths - actual_paths)}, extra {sorted(actual_paths - expected_paths)}")
+              for g in games:
+                  if apk.read(f"assets/profiles/{g}.profile.bin") != gen.build_profile_bytes(gen.gamepy.load(g)):
+                      raise SystemExit(f"Packaged runtime profile differs from source: {g}")
+          print(f"Verified all {len(games)} packaged runtime profiles byte for byte.")
           PY
       - name: Keep the build logs when something fails
         if: failure()
@@ -172,13 +186,6 @@ jobs:
       - name: The APK as an artifact
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: peanuts-fg-apk
+          name: peanuts-next-apk
           path: src/android/app/out/*.apk
           if-no-files-found: error
-      - name: The APK on the Releases page (download it straight from there on the phone)
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          gh release create "fg-${{ github.run_number }}" src/android/app/out/*.apk --repo "${{ github.repository }}" --prerelease \
-            --title "Peanuts FG build ${{ github.run_number }}" \
-            --notes "Peanuts Native ${UPSTREAM_TAG} with the frame generation fixes. Installs beside the Peanuts Native you have."

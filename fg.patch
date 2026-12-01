@@ -362,7 +362,7 @@ index 07d5555fa0f1d3f3824eafc04590ad8bc8fc7f47..bd29050c16271f8bad90fbf401e0b14d
  | `lsfg.h` | the headers of those |
 +| `lsfg_dxbc.cpp`, `lsfg_dxbc.h` | Peanuts Native (GPL-3.0-or-later): the call into DXVK's DXBC compiler (`dm/third_party/dxbc`, zlib license) that takes over the shaders of a `Lossless.dll` that has DXBC only, as lsfg-vk 1.0 and Eden's first version did |
 diff --git a/dm/gfx/vk_android/lsfg/lsfg.h b/dm/gfx/vk_android/lsfg/lsfg.h
-index 5607d62ac02a0f1500631f9c385086b37633964b..85dc1d624203b635eaf4c7d96e5a9044ab51801c 100644
+index 5607d62ac02a0f1500631f9c385086b37633964b..40c6135ddc9663d2ff7121590289ee5dd976175d 100644
 --- a/dm/gfx/vk_android/lsfg/lsfg.h
 +++ b/dm/gfx/vk_android/lsfg/lsfg.h
 @@ -12,16 +12,38 @@
@@ -409,6 +409,68 @@ index 5607d62ac02a0f1500631f9c385086b37633964b..85dc1d624203b635eaf4c7d96e5a9044
  
  // ---------- The pacer (lsfg_pacer.c): how many frames to generate for the next game frame ----------
  typedef struct {
+@@ -47,7 +69,7 @@ typedef struct lsfg_chain lsfg_chain;
+ lsfg_chain *lsfg_chain_new(const lsfg_modules *mods, VkExtent2D ext, float flow_scale, VkImage outs[LSFG_MAX_GENERATIONS], VkImageView out_views[LSFG_MAX_GENERATIONS]);
+ void lsfg_chain_free(lsfg_chain *c);   // the GPU must be done with it
+ VkImage lsfg_chain_input(lsfg_chain *c, uint64_t count);   // the image game frame count is copied into (GENERAL layout)
+-void lsfg_chain_shared(lsfg_chain *c, VkCommandBuffer cb, uint64_t count);                            // after the copy: mipmaps, alpha, beta of frame count
++void lsfg_chain_shared(lsfg_chain *c, VkCommandBuffer cb, uint64_t count, int generate);
+ void lsfg_chain_generate(lsfg_chain *c, VkCommandBuffer cb, uint64_t count, size_t ngen, size_t gen);  // generation gen of ngen between frames count - 1 and count, into outs[gen]
+ // Diagnostics (DM_LSFG_DUMP, vka_framegen.c): the chain's images worth looking at, in GENERAL layout: the inputs, the flow input, the motion fields. The count returned
+ typedef struct { VkImage img; VkExtent2D ext; VkFormat fmt; const char *name; } lsfg_dbg_img;
+diff --git a/dm/gfx/vk_android/lsfg/lsfg_chain.c b/dm/gfx/vk_android/lsfg/lsfg_chain.c
+index 2fb4a22e575db62fd64d7c25d4f1346d7ef49154..99775cd9fd683febe9f801c2b490d4db9d8d1647 100644
+--- a/dm/gfx/vk_android/lsfg/lsfg_chain.c
++++ b/dm/gfx/vk_android/lsfg/lsfg_chain.c
+@@ -29,6 +29,7 @@ typedef struct { struct { float ts; int fi, fis; } key; VkDeviceSize off; } lubo
+ struct lsfg_chain {
+     int bad;
+     VkDescriptorPool pool; VkCommandPool cpool;
++    uint64_t pipeline_ns;
+     VkSampler samp, samp_border, samp_edge;
+     VkBuffer ubuf; VkDeviceMemory umem; uint8_t *umap; VkDeviceSize ustride; lubo ubo[MAX_UBO]; int nubo;
+     limg imgs[MAX_IMAGES]; int nimg;
+@@ -130,7 +131,11 @@ static void pass_new(lsfg_chain *c, lpass *p, const lsfg_modules *mods, uint32_t
+     if (!r) r = m ? vk.vkCreateShaderModule(V.dev, &mi, NULL, &sm) : VK_ERROR_INITIALIZATION_FAILED;
+     VkComputePipelineCreateInfo pi = {VK_STRUCTURE_TYPE_COMPUTE_PIPELINE_CREATE_INFO,
+         .stage = {VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO, .stage = VK_SHADER_STAGE_COMPUTE_BIT, .module = sm, .pName = "main"}, .layout = p->pl};
+-    if (!r) r = vk.vkCreateComputePipelines(V.dev, VK_NULL_HANDLE, 1, &pi, NULL, &p->pipe);
++    if (!r) {
++        uint64_t start = now_ns();
++        r = vk.vkCreateComputePipelines(V.dev, VK_NULL_HANDLE, 1, &pi, NULL, &p->pipe);
++        c->pipeline_ns += now_ns() - start;
++    }
+     if (sm) vk.vkDestroyShaderModule(V.dev, sm, NULL);
+     if (r) { VRED("lsfg: pipeline of shader %u: %d", id, r); c->bad = 1; }
+ }
+@@ -374,7 +379,8 @@ lsfg_chain *lsfg_chain_new(const lsfg_modules *mods, VkExtent2D ext, float flow_
+         if (r) { VRED("lsfg: layout setup: %d", r); c->bad = 1; }
+     }
+     if (c->bad) { lsfg_chain_free(c); return NULL; }
+-    VLOG("lsfg: chain %ux%u, flow %ux%u (scale %.2f): %d images, %d constant blocks", ext.width, ext.height, c->flow_ext.width, c->flow_ext.height, flow_scale, c->nimg, c->nubo);
++    VLOG("lsfg: chain %ux%u, flow %ux%u (scale %.2f): %d images, %d constant blocks, compute pipeline creation %.1f ms",
++         ext.width, ext.height, c->flow_ext.width, c->flow_ext.height, flow_scale, c->nimg, c->nubo, c->pipeline_ns / 1e6);
+     return c;
+ }
+ 
+@@ -415,7 +421,7 @@ int lsfg_chain_debug_images(lsfg_chain *c, lsfg_dbg_img *out, int max) {
+ }
+ 
+ // LsfgChain::DispatchShared: mipmaps of the new frame, the 4 alpha stages at every level, beta
+-void lsfg_chain_shared(lsfg_chain *c, VkCommandBuffer cb, uint64_t count) {
++void lsfg_chain_shared(lsfg_chain *c, VkCommandBuffer cb, uint64_t count, int generate) {
+     barrier(cb, VK_PIPELINE_STAGE_TRANSFER_BIT | VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT, VK_ACCESS_TRANSFER_WRITE_BIT | VK_ACCESS_SHADER_WRITE_BIT | VK_ACCESS_SHADER_READ_BIT,
+             VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT, VK_ACCESS_SHADER_READ_BIT | VK_ACCESS_SHADER_WRITE_BIT);
+     run(cb, &c->mip_pass, c->mip_sets[count % 2], groups(c->flow_ext.width, 6), groups(c->flow_ext.height, 6));
+@@ -429,6 +435,8 @@ void lsfg_chain_shared(lsfg_chain *c, VkCommandBuffer cb, uint64_t count) {
+             vk.vkCmdDispatch(cb, groups(e.width, 3), groups(e.height, 3), 1);
+         }
+     }
++    // Alpha carries history across frames. Beta only feeds this frame's generation passes.
++    if (!generate) return;
+     VkExtent2D e = c->beta_t1[0]->ext; uint32_t gx = groups(e.width, 3), gy = groups(e.height, 3);
+     cbar(cb); run(cb, &c->beta_pass[0], c->beta_first[count % HIST], gx, gy);
+     for (int s = 1; s < BETA_STAGES - 1; s++) { cbar(cb); run(cb, &c->beta_pass[s], c->beta_sets[s - 1], gx, gy); }
 diff --git a/dm/gfx/vk_android/lsfg/lsfg_dll.c b/dm/gfx/vk_android/lsfg/lsfg_dll.c
 index 66dd01d2795305d12ebecbeece6a8e6e962e1a1a..d40d188ce01603958134db5923e44e9f043f97aa 100644
 --- a/dm/gfx/vk_android/lsfg/lsfg_dll.c
@@ -927,14 +989,15 @@ index 0000000000000000000000000000000000000000..63e0554794a9d5e4b62a11b34a90abeb
 +}
 +#endif
 diff --git a/dm/gfx/vk_android/vka.h b/dm/gfx/vk_android/vka.h
-index 289c5a33ad4f8f356a09cfd5e98baecf1b6cc27e..bf5eb53f7ad0390f16e86ece3495198094ab0a3d 100644
+index 289c5a33ad4f8f356a09cfd5e98baecf1b6cc27e..a9db7e01ace06631685a2fd212056da6dc73a105 100644
 --- a/dm/gfx/vk_android/vka.h
 +++ b/dm/gfx/vk_android/vka.h
-@@ -712,6 +712,7 @@ void vka_present_init(void);
+@@ -712,6 +712,8 @@ void vka_present_init(void);
  // The overlay's counts (vka_fps.c): each image the present thread handed to the swapchain (shown), the game's own or a generated one; frame generation's state
  void vka_fps_note(int shown, int generated);
  void vka_fps_fg(int state, int mult);
-+void vka_fps_generated_seen(void);
++void vka_fps_seen(int generated);
++void vka_fps_acquire(uint64_t ns, int generated);
  // PEANUTS(upstream-candidate): Frame generation (vka_framegen.c; LSFG in lsfg/, GPL-3.0-or-later): for the game frame about to be presented (its window texture, crop, period, timeline value, NVN format,
  // and the previous game frame's display-acquire and game-wait durations in seconds), the images
  // to present before it (gen, at most VKA_FG_MAX, the present takes its own references), how long each image of this frame should stay (hold, seconds; 0 = the game's period)
@@ -967,22 +1030,30 @@ index 720703615fb692b5a778ad5b1d1716f117029ba0..db707f16d734bac4d1148a90187644a5
          double n = gp * 1e9 / (double)rns;   // refreshes in a game frame (60 fps on 120.46 Hz: 2.01; on 60.00 Hz: 1.00)
          size_t fit = n < 1.9 ? 0 : (size_t)(n + 0.1) - 1;
 diff --git a/dm/gfx/vk_android/vka_fps.c b/dm/gfx/vk_android/vka_fps.c
-index 9cd4c9b59b975b839655b1a2bdcafa457cdb6f9b..5eb64c5ea0ee7040b234d3b14f50a0501866e77a 100644
+index 9cd4c9b59b975b839655b1a2bdcafa457cdb6f9b..8aa2c1e9b94856193d43dc7582c9fe40c75402b9 100644
 --- a/dm/gfx/vk_android/vka_fps.c
 +++ b/dm/gfx/vk_android/vka_fps.c
-@@ -6,18 +6,21 @@
+@@ -6,18 +6,29 @@
  #include "vka.h"
  #include "vk_android.h"
  
 -static uint64_t g_win_t0, g_base_n, g_out_n, g_base_ns_sum, g_last_base, g_log_t;   // present thread only
-+static uint64_t g_win_t0, g_base_n, g_out_n, g_base_ns_sum, g_last_base, g_log_t, g_gen_n, g_gen_seen, g_log_gen;   // present thread only
++static uint64_t g_win_t0, g_base_n, g_out_n, g_base_ns_sum, g_last_base, g_log_t, g_gen_n, g_gen_seen, g_native_seen, g_log_gen;   // present thread only
++static struct { uint64_t count, sum, max; } g_acquire[2];
  static _Atomic uint32_t g_pub_base, g_pub_out, g_pub_ft;   // published: fps x 100, fps x 100, frame time in µs
  static _Atomic uint64_t g_pub_t;                          // when they were published (now_ns)
  static _Atomic int g_fg_state, g_fg_mult;                 // frame generation: 0 off, 1 generating, 2 on but not generating (warming up, paced out), -1 unavailable; frames per game frame
  
  void vka_fps_fg(int state, int mult) { atomic_store(&g_fg_state, state); atomic_store(&g_fg_mult, mult); }
-+// A generated frame the display timing reports as shown (vka_present.c timing_poll; present thread)
-+void vka_fps_generated_seen(void) { g_gen_seen++; }
++// Display-timing confirmations arrive asynchronously (present thread).
++void vka_fps_seen(int generated) { if (generated) g_gen_seen++; else g_native_seen++; }
++
++void vka_fps_acquire(uint64_t ns, int generated) {
++    unsigned k = generated != 0;
++    g_acquire[k].count++;
++    g_acquire[k].sum += ns;
++    if (ns > g_acquire[k].max) g_acquire[k].max = ns;
++}
  
  void vka_fps_note(int shown, int generated) {
      if (!shown) return;
@@ -993,7 +1064,7 @@ index 9cd4c9b59b975b839655b1a2bdcafa457cdb6f9b..5eb64c5ea0ee7040b234d3b14f50a050
      if (!generated) {
          if (g_last_base && t - g_last_base < 1000000000ull) g_base_ns_sum += t - g_last_base;
          g_last_base = t; g_base_n++;
-@@ -29,13 +32,20 @@ void vka_fps_note(int shown, int generated) {
+@@ -29,13 +40,32 @@ void vka_fps_note(int shown, int generated) {
      atomic_store(&g_pub_out, (uint32_t)(g_out_n / s * 100 + 0.5));
      atomic_store(&g_pub_ft, g_base_n ? (uint32_t)(g_base_ns_sum / g_base_n / 1000) : 0);
      atomic_store(&g_pub_t, t);
@@ -1005,12 +1076,24 @@ index 9cd4c9b59b975b839655b1a2bdcafa457cdb6f9b..5eb64c5ea0ee7040b234d3b14f50a050
 -        VLOG("fps: %.1f game frames a second (%.1f ms), %.1f presented%s", g_base_n / s, g_base_n ? g_base_ns_sum / g_base_n / 1e6 : 0.0, g_out_n / s,
 -             st == 1 ? " (frame generation on)" : st == 2 ? " (frame generation on, not generating)" : st < 0 ? " (frame generation unavailable)" : "");
 +        char fg[160] = "";
-+        if (st == 1 || st == 2)   // over the 15 s since the last line: what was handed to the swapchain, and what display timing saw on screen (it reports late, and only with VK_GOOGLE_display_timing)
-+            snprintf(fg, sizeof fg, "; in the last %.0f s %llu generated frames handed to the display, %llu of them reported on screen", log_dt / 1e9,
-+                     (unsigned long long)g_log_gen, (unsigned long long)g_gen_seen);
-+        VLOG("fps: %.1f game frames a second (%.1f ms), %.1f presented%s%s", g_base_n / s, g_base_n ? g_base_ns_sum / g_base_n / 1e6 : 0.0, g_out_n / s,
++        if (st == 1 || st == 2 || g_log_gen) {
++            if (V.display_timing)
++                snprintf(fg, sizeof fg, "; in %.0f s %llu generated accepted; driver confirmed %llu native and %llu generated", log_dt / 1e9,
++                         (unsigned long long)g_log_gen, (unsigned long long)g_native_seen, (unsigned long long)g_gen_seen);
++            else
++                snprintf(fg, sizeof fg, "; in %.0f s %llu generated accepted; screen timing unavailable", log_dt / 1e9, (unsigned long long)g_log_gen);
++        }
++        VLOG("fps: %.1f game frames a second (%.1f ms), %.1f accepted by swapchain%s%s", g_base_n / s, g_base_n ? g_base_ns_sum / g_base_n / 1e6 : 0.0, g_out_n / s,
 +             st == 1 ? " (frame generation on)" : st == 2 ? " (frame generation on, not generating)" : st < 0 ? " (frame generation unavailable)" : "", fg);
-+        g_log_gen = 0; g_gen_seen = 0;
++        if (g_acquire[1].count) {
++            double native_ms = g_acquire[0].count ? g_acquire[0].sum / 1e6 / g_acquire[0].count : 0;
++            double generated_ms = g_acquire[1].sum / 1e6 / g_acquire[1].count;
++            VLOG("swapchain acquire average/max: native %.2f/%.2f ms (%llu), generated %.2f/%.2f ms (%llu)",
++                 native_ms, g_acquire[0].max / 1e6, (unsigned long long)g_acquire[0].count,
++                 generated_ms, g_acquire[1].max / 1e6, (unsigned long long)g_acquire[1].count);
++        }
++        memset(g_acquire, 0, sizeof g_acquire);
++        g_log_gen = g_gen_seen = g_native_seen = 0;
      }
 -    g_win_t0 = t; g_base_n = g_out_n = g_base_ns_sum = 0;
 +    g_win_t0 = t; g_base_n = g_out_n = g_base_ns_sum = g_gen_n = 0;
@@ -1018,7 +1101,7 @@ index 9cd4c9b59b975b839655b1a2bdcafa457cdb6f9b..5eb64c5ea0ee7040b234d3b14f50a050
  
  // The GPU's busy time a frame, averaged over up to 32 recent frames whose time is in (vka_exec.c reads two timestamps per submission; a frame's time is in 8 frames
 diff --git a/dm/gfx/vk_android/vka_framegen.c b/dm/gfx/vk_android/vka_framegen.c
-index faf84990dd201014dbab9edb2d85bcc1de72c88d..8a8df496557dcf9f9b1a6318eb67495e305eb544 100644
+index faf84990dd201014dbab9edb2d85bcc1de72c88d..c4955f52c00e6d3c35ea80c9882aa4b9ff6c6b4a 100644
 --- a/dm/gfx/vk_android/vka_framegen.c
 +++ b/dm/gfx/vk_android/vka_framegen.c
 @@ -3,7 +3,9 @@
@@ -1060,8 +1143,12 @@ index faf84990dd201014dbab9edb2d85bcc1de72c88d..8a8df496557dcf9f9b1a6318eb67495e
      lsfg_chain *chain; VkExtent2D ext; int flow;
      vka_img *out[LSFG_MAX_GENERATIONS]; VkImageView out_view[LSFG_MAX_GENERATIONS];
      VkCommandPool pool; struct { VkCommandBuffer cb; VkFence fence; vka_img *held; } fr[NFG]; unsigned fi;
-@@ -76,34 +81,93 @@ static struct {
- static double mono_s(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return t.tv_sec + t.tv_nsec / 1e9; }
+@@ -73,37 +78,96 @@ static struct {
+     double out_period, longer_since;   // the output period the window's frame rate is set for, and since when a longer one is wanted
+ } F;
+ 
+-static double mono_s(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return t.tv_sec + t.tv_nsec / 1e9; }
++static double mono_s(void) { return now_ns() / 1e9; }
  static void unavailable(const char *why, const char *a) { F.state = -1; reason(why, a); atomic_store(&g_state, -1); VRED("frame generation unavailable: %s", g_reason); }
  
 -// The device must have what the shaders use (Float16, StorageImageExtendedFormats, StorageImageWriteWithoutFormat), null descriptors, and storage images of the chain's formats
@@ -1258,7 +1345,19 @@ index faf84990dd201014dbab9edb2d85bcc1de72c88d..8a8df496557dcf9f9b1a6318eb67495e
      if (F.fr[k].held) { vka_tex_drop(F.fr[k].held); F.fr[k].held = NULL; }
      vk.vkResetFences(V.dev, 1, &F.fr[k].fence);
      VkCommandBuffer cb = F.fr[k].cb; vk.vkResetCommandBuffer(cb, 0);
-@@ -335,7 +421,13 @@ int vka_fg_frame(uint64_t serial, const int *crop, double period, uint64_t fence
+@@ -325,17 +411,23 @@ int vka_fg_frame(uint64_t serial, const int *crop, double period, uint64_t fence
+         VkImageBlit b = {{VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1}, {{cx, cy, 0}, {cx + cw, cy + ch, 1}}, {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1}, {{0, 0, 0}, {cw, ch, 1}}};
+         vk.vkCmdBlitImage(cb, im->img, VK_IMAGE_LAYOUT_GENERAL, lsfg_chain_input(F.chain, count), VK_IMAGE_LAYOUT_GENERAL, 1, &b, VK_FILTER_NEAREST);
+     }
+-    if (warm) lsfg_chain_shared(F.chain, cb, count);
++    if (warm) lsfg_chain_shared(F.chain, cb, count, ng != 0);
+     for (size_t g = 0; g < ng; g++) lsfg_chain_generate(F.chain, cb, count, ng, g);
+     vka_barrier(cb);   // the outputs for the presents after this
+     vk.vkEndCommandBuffer(cb);
+     VkPipelineStageFlags st = VK_PIPELINE_STAGE_ALL_COMMANDS_BIT;
+-    VkTimelineSemaphoreSubmitInfo ti = {VK_STRUCTURE_TYPE_TIMELINE_SEMAPHORE_SUBMIT_INFO, .waitSemaphoreValueCount = 1, .pWaitSemaphoreValues = &fence};
++    VkTimelineSemaphoreSubmitInfo ti = {VK_STRUCTURE_TYPE_TIMELINE_SEMAPHORE_SUBMIT_INFO, .waitSemaphoreValueCount = fence ? 1 : 0, .pWaitSemaphoreValues = &fence};
+     VkSubmitInfo si = {VK_STRUCTURE_TYPE_SUBMIT_INFO, .pNext = &ti, .waitSemaphoreCount = fence ? 1 : 0, .pWaitSemaphores = &V.tl, .pWaitDstStageMask = &st,
                         .commandBufferCount = 1, .pCommandBuffers = &cb};
      pthread_mutex_lock(&V.qmu); VkResult r = vk.vkQueueSubmit(V.q, 1, &si, F.fr[k].fence); pthread_mutex_unlock(&V.qmu);
      F.fr[k].held = im;   // the window texture stays alive until this submission is done
@@ -1277,7 +1376,7 @@ index faf84990dd201014dbab9edb2d85bcc1de72c88d..8a8df496557dcf9f9b1a6318eb67495e
          static int logged; if (st2 == 1 && !logged) { logged = 1; VLOG("frame generation: first %zu generated frame(s), game frame interval %.1f ms", ng, interval * 1e3); }
      }
      was_capped = st2 == 2 && capped;
-+    F.st.frames++; F.st.warm += warm != 0; F.st.generated += ng; F.st.capped += capped != 0; F.st.idle += !ng;
++    F.st.frames++; F.st.warm += warm && !r; F.st.generated += ng; F.st.capped += capped && !ng; F.st.idle += !ng;
 +    { uint64_t t = now_ns();
 +      if (!F.st.t) F.st.t = t;
 +      else if (t - F.st.t >= 15000000000ull) {
@@ -1291,11 +1390,152 @@ index faf84990dd201014dbab9edb2d85bcc1de72c88d..8a8df496557dcf9f9b1a6318eb67495e
      vka_fps_fg(st2, (int)ng + 1);
      return (int)ng;
  }
+diff --git a/dm/gfx/vk_android/vka_perf.c b/dm/gfx/vk_android/vka_perf.c
+index 1d28e502eb57955c9212ce8b27054a4aaeb5f3cb..fd8d8ddea21270543e1623ac57c7b888535516ee 100644
+--- a/dm/gfx/vk_android/vka_perf.c
++++ b/dm/gfx/vk_android/vka_perf.c
+@@ -10,6 +10,7 @@
+ #if defined(__ANDROID__)
+ #include "vka.h"
+ #include <dlfcn.h>
++#include <errno.h>
+ #include <stdlib.h>
+ #include <sys/resource.h>
+ #include <time.h>
+@@ -36,34 +37,35 @@ static struct {
+     int (*create_cfg)(APerformanceHintManager *, void *, APerformanceHintSession **); _Bool (*feature)(int);
+ } H;
+ static pthread_mutex_t g_mu = PTHREAD_MUTEX_INITIALIZER;
+-static APerformanceHintSession *g_s; static int g_state;   // 0 not tried, 1 usable, -1 not available / off
++static pthread_once_t g_init = PTHREAD_ONCE_INIT;
++static APerformanceHintSession *g_s;
++static int g_available, g_gpu_reports;
+ enum { MAXT = 16 };
+ static int32_t g_tid[MAXT]; static int g_nt, g_dirty;
+ static int64_t g_target = 16666667;
+ 
+-static int avail(void) {
+-    if (g_state) return g_state > 0;
+-    g_state = -1;
+-    const char *e = getenv("DM_VK_ADPF"); if (e && !atoi(e)) { VLOG("DM_VK_ADPF=0: no performance hint session"); return 0; }
++static void init_adpf(void) {
++    const char *e = getenv("DM_VK_ADPF"); if (e && !atoi(e)) { VLOG("DM_VK_ADPF=0: no performance hint session"); return; }
+     void *h = dlopen("libandroid.so", RTLD_NOW);
+-    if (!h) return 0;
++    if (!h) return;
+     H.get = dlsym(h, "APerformanceHint_getManager"); H.create = dlsym(h, "APerformanceHint_createSession"); H.target = dlsym(h, "APerformanceHint_updateTargetWorkDuration");
+     H.report = dlsym(h, "APerformanceHint_reportActualWorkDuration"); H.threads = dlsym(h, "APerformanceHint_setThreads"); H.close = dlsym(h, "APerformanceHint_closeSession");
+     H.wd_create = dlsym(h, "AWorkDuration_create"); H.wd_release = dlsym(h, "AWorkDuration_release"); H.wd_start = dlsym(h, "AWorkDuration_setWorkPeriodStartTimestampNanos");
+     H.wd_total = dlsym(h, "AWorkDuration_setActualTotalDurationNanos"); H.wd_cpu = dlsym(h, "AWorkDuration_setActualCpuDurationNanos");
+     H.wd_gpu = dlsym(h, "AWorkDuration_setActualGpuDurationNanos"); H.report2 = dlsym(h, "APerformanceHint_reportActualWorkDuration2");
+-    if (!H.get || !H.create || !H.target || !H.report || !H.get()) { VRED("no ADPF performance hint manager: the frame's threads run on the default governor"); return 0; }
++    if (!H.get || !H.create || !H.target || !H.report || !H.close || !H.get()) { VRED("no ADPF performance hint manager: the frame's threads run on the default governor"); return; }
++    g_gpu_reports = H.report2 && H.wd_create && H.wd_start && H.wd_total && H.wd_cpu && H.wd_gpu;
+     H.cfg_create = dlsym(h, "ASessionCreationConfig_create"); H.cfg_release = dlsym(h, "ASessionCreationConfig_release"); H.cfg_tids = dlsym(h, "ASessionCreationConfig_setTids");
+     H.cfg_target = dlsym(h, "ASessionCreationConfig_setTargetWorkDurationNanos"); H.cfg_pipeline = dlsym(h, "ASessionCreationConfig_setGraphicsPipeline");
+     H.create_cfg = dlsym(h, "APerformanceHint_createSessionUsingConfig"); H.feature = dlsym(h, "APerformanceHint_isFeatureSupported");
+     if (H.feature) {   // APerformanceHintFeature in the NDK's order: sessions, power efficiency, surface binding, graphics pipeline, auto CPU, auto GPU
+         static const char *const nm[] = {"sessions", "power efficiency", "surface binding", "graphics pipeline", "auto CPU", "auto GPU"};
+         char b[160]; size_t o = 0; for (int i = 0; i < 6 && o < sizeof b; i++) o += (size_t)snprintf(b + o, sizeof b - o, "%s%s %d", i ? "," : "", nm[i], (int)H.feature(i));
+-        VLOG("ADPF features: %s; report with GPU time %s", b, H.report2 && H.wd_gpu ? "yes" : "no");
++        VLOG("ADPF features: %s; report with GPU time %s", b, g_gpu_reports ? "yes" : "no");
+     }
+-    g_state = 1;
+-    return 1;
++    g_available = 1;
+ }
++static int avail(void) { pthread_once(&g_init, init_adpf); return g_available; }
+ static void session_update(void) {   // g_mu held
+     if (!g_dirty || !g_nt) return;
+     g_dirty = 0;
+@@ -72,15 +74,19 @@ static void session_update(void) {   // g_mu held
+     g_s = NULL; int pipe = 0;
+     // DM_VK_ADPF_PIPELINE=0 (restart with the session; default 1): a plain session. With 1 (API 36) the session is made as part of the graphics pipeline, whose reported
+     // GPU time is the platform's input for the GPU's clock as well; a session the platform refuses as one (it limits graphics pipeline threads) is made plainly
+-    if (H.cfg_create && H.cfg_tids && H.cfg_target && H.cfg_pipeline && H.create_cfg && VKA_ENV("DM_VK_ADPF_PIPELINE", 1)) {
++    if (H.cfg_create && H.cfg_release && H.cfg_tids && H.cfg_target && H.cfg_pipeline && H.create_cfg && VKA_ENV("DM_VK_ADPF_PIPELINE", 1)) {
+         void *c = H.cfg_create();
+         if (c) { H.cfg_tids(c, g_tid, (size_t)g_nt); H.cfg_target(c, g_target); H.cfg_pipeline(c, 1);
+                  int r = H.create_cfg(H.get(), c, &g_s); if (r || !g_s) { static int n; if (n++ < 2) VRED("ADPF graphics pipeline session of %d threads not made (%d): a plain one", g_nt, r); g_s = NULL; } else pipe = 1;
+                  if (H.cfg_release) H.cfg_release(c); }
+     }
+-    if (!g_s) g_s = H.create(H.get(), g_tid, (size_t)g_nt, g_target);
+-    if (!g_s) { static int n; if (n++ < 2) VRED("ADPF session of %d threads not made", g_nt); }
+-    else VLOG("ADPF session%s: %d threads, target %.2f ms", pipe ? " (graphics pipeline)" : "", g_nt, g_target / 1e6);
++    if (!g_s) {
++        APerformanceHintManager *manager = H.get();
++        errno = 0;
++        if (manager) g_s = H.create(manager, g_tid, (size_t)g_nt, g_target);
++        if (!g_s) { int err = errno; static int n; if (n++ < 2) VRED("ADPF session of %d threads not made (errno %d)", g_nt, err); }
++    }
++    if (g_s) VLOG("ADPF session%s: %d threads, target %.2f ms", pipe ? " (graphics pipeline)" : "", g_nt, g_target / 1e6);
+ }
+ // The calling thread takes part in frames: into the session (once)
+ void vka_perf_thread(int nice) {
+@@ -128,7 +134,7 @@ void vka_perf_frame(double period_s) {
+     static __thread int64_t wlast; clock_gettime(CLOCK_MONOTONIC, &ts); int64_t w = (int64_t)ts.tv_sec * 1000000000ll + ts.tv_nsec, w0 = wlast; wlast = w;
+     int64_t gpu = 0;   // the newest frame whose GPU time is in (it comes in a few frames late)
+     int64_t s_start = 0, s_total = 0;   // DM_VK_ADPF_SPAN: that frame's start (CLOCK_MONOTONIC) and its span
+-    int with_gpu = H.report2 && H.wd_create && H.wd_gpu && VKA_ENV("DM_VK_ADPF_GPU", 1), pct = with_gpu ? span_pct() : 0;   // (the span goes in the reports with GPU time only)
++    int with_gpu = g_gpu_reports && VKA_ENV("DM_VK_ADPF_GPU", 1), pct = with_gpu ? span_pct() : 0;   // (the span goes in the reports with GPU time only)
+     if (with_gpu) {
+         static __thread uint64_t reported; uint64_t f = vka_frame();
+         for (uint64_t k = 2; k < 14 && k < f; k++) {
+@@ -273,8 +279,8 @@ static void pace_tick(double period_s) {
+     char itv[96], cpus[160], gpus[48]; vkpace_intervals(&P, itv, sizeof itv); pace_cpu(cpus, sizeof cpus); pace_gpu(gpus, sizeof gpus);
+     int fl = -1, flr = 0; const char *fk = vka_floor_state(&fl, &flr); int wfps = 0; double hz = 0; vka_present_rates(&wfps, &hz);
+     float head; int th = pace_thermal(&head);
+-    int pct = H.report2 && H.wd_create && H.wd_gpu && VKA_ENV("DM_VK_ADPF_GPU", 1) ? span_pct() : 0;
+-    pthread_mutex_lock(&g_mu); int have = g_state > 0 && g_s; int64_t tg = g_target; pthread_mutex_unlock(&g_mu);   // (other threads join the session under g_mu)
++    int pct = avail() && g_gpu_reports && VKA_ENV("DM_VK_ADPF_GPU", 1) ? span_pct() : 0;
++    pthread_mutex_lock(&g_mu); int have = g_s != NULL; int64_t tg = g_target; pthread_mutex_unlock(&g_mu);   // (other threads join the session under g_mu)
+     char adpf[64]; if (!have) snprintf(adpf, sizeof adpf, "no session"); else if (pct) snprintf(adpf, sizeof adpf, "span against %.1f ms", tg / 1e6); else snprintf(adpf, sizeof adpf, "present period against %.1f ms", tg / 1e6);
+     char flb[48]; if (fl < 0) snprintf(flb, sizeof flb, "%s", fk); else snprintf(flb, sizeof flb, "%s %d %% (%d)", fk, fl, flr);
+     VLOG("pace up to frame %llu (%.1f s): interval %s; %.1f fps; GPU busy p50/p90 %.1f/%.1f ms, recording start to GPU end p50/p90 %.1f/%.1f ms; replay recording %.1f ms a frame (its CPU %.1f), %.0f draws; "
+@@ -291,7 +297,7 @@ void dm_perf_time_constraint(uint64_t period_ns, uint64_t comp_ns) {
+     if (!avail()) return;
+     pthread_mutex_lock(&g_mu);
+     int64_t c_ns = vka_cap_period_clamp((int64_t)period_ns);   // PEANUTS: the frame cap's period for the GPU floor and ADPF (0.1.8)
+-    if (!(H.report2 && span_pct()) && period_ns >= 4000000 && period_ns <= 200000000 && c_ns != g_target) { g_target = c_ns; if (g_s) H.target(g_s, g_target); }   // (with DM_VK_ADPF_SPAN vka_perf_frame sets it)
++    if (!(g_gpu_reports && VKA_ENV("DM_VK_ADPF_GPU", 1) && span_pct()) && period_ns >= 4000000 && period_ns <= 200000000 && c_ns != g_target) { g_target = c_ns; if (g_s) H.target(g_s, g_target); }   // (with DM_VK_ADPF_SPAN vka_perf_frame sets it)
+     pthread_mutex_unlock(&g_mu);
+ }
+ // ---------- The [longframe] line's attribution on the Vulkan replay (hle_nvn.c lf_attr's hooks) ----------
 diff --git a/dm/gfx/vk_android/vka_present.c b/dm/gfx/vk_android/vka_present.c
-index ddc8ea61cce1fdaa01d8024a5442bfc724cbd675..ea91339c1263cc51ce7f738198048919b6e67e24 100644
+index ddc8ea61cce1fdaa01d8024a5442bfc724cbd675..15b78a839849f938b270f3e2b997f1e2a6a0af6c 100644
 --- a/dm/gfx/vk_android/vka_present.c
 +++ b/dm/gfx/vk_android/vka_present.c
-@@ -750,11 +750,19 @@ static vkpanel g_panel; static vkgrid g_grid;
+@@ -68,14 +68,18 @@ static ANativeWindow *g_win; static VkSurfaceKHR g_surf; static VkSwapchainKHR g
+ static VkImage g_simg[MAXIMG]; static VkSemaphore g_sdone[MAXIMG]; static uint32_t g_nimg;
+ static struct { VkCommandBuffer cb; VkFence fence; VkSemaphore acq; vka_img *held; int used; } g_fr[NFRAME];
+ static VkCommandPool g_ppool; static unsigned g_fi;
+-static uint64_t g_refresh_ns, g_last_desired, g_drawable_ns;
++static _Atomic uint64_t g_refresh_ns;
++static uint64_t g_last_desired, g_drawable_ns;
+ static uint64_t g_fg_acq_ns, g_fg_gpu_ns;   // PEANUTS(upstream-candidate): present-thread only: swapchain acquire and game GPU-fence waits over one game frame
+ static int g_recreate;
+ static struct { uint64_t n; double t; } g_pres[PRING];
+ static VkSurfaceTransformFlagBitsKHR g_pre = VK_SURFACE_TRANSFORM_IDENTITY_BIT_KHR;   // the swapchain's preTransform
+ static VkImageView g_sview[MAXIMG];   // the swapchain images as colour attachments (pre-rotation, FSR, the overlay)
+ static int g_sview_fsr;   // this swapchain made its views for FSR: a missing view then failed, and a new swapchain would not have it either
+-static int g_fps_set; static unsigned g_refresh_n;
++static _Atomic int g_fps_set;
++static int g_vote_peak, g_vote_failed;
++static uint64_t g_vote_peak_at, g_vote_retry_at;
++static unsigned g_refresh_n;
+ static _Atomic int g_place_x = 5000, g_place_y = 5000;   // nxhost_picture_place, in 1/10000 of the free space
+ void nxhost_picture_place(float x, float y) {
+     x = x < 0 ? 0 : x > 1 ? 1 : x; y = y < 0 ? 0 : y > 1 ? 1 : y;
+@@ -728,6 +732,8 @@ static void window_take(void) {   // g_pmu held
+     swap_destroy(1);
+     if (g_win) ANativeWindow_release(g_win);
+     g_win = w; g_fps_set = 0;
++    g_vote_peak = g_vote_failed = 0;
++    g_vote_peak_at = g_vote_retry_at = 0;
+     if (w && V.has_android_surface) {
+         VkAndroidSurfaceCreateInfoKHR si = {VK_STRUCTURE_TYPE_ANDROID_SURFACE_CREATE_INFO_KHR, .window = w};
+         VkResult r = vk.vkCreateAndroidSurfaceKHR(V.inst, &si, NULL, &g_surf); VkBool32 ok = VK_FALSE;
+@@ -750,11 +756,21 @@ static vkpanel g_panel; static vkgrid g_grid;
  static _Atomic uint64_t g_panel_ns, g_panel_seed;
  static _Atomic uint32_t g_grid_timed, g_grid_late, g_grid_presents;
  static void pres_note(uint64_t n, double t) { if (!n) return; g_pres[n % PRING].n = n; g_pres[n % PRING].t = t; }
@@ -1309,14 +1549,56 @@ index ddc8ea61cce1fdaa01d8024a5442bfc724cbd675..ea91339c1263cc51ce7f738198048919
      if (vk.vkGetPastPresentationTimingGOOGLE(V.dev, g_swap, &n, pt) < 0) return;
 -    for (uint32_t i = 0; i < n; i++) pres_note(pt[i].presentID, pt[i].actualPresentTime / 1e9);
 +    for (uint32_t i = 0; i < n; i++) {
-+        if (!(pt[i].presentID & FG_PRESENT_ID)) { pres_note(pt[i].presentID, pt[i].actualPresentTime / 1e9); continue; }
++        int generated = (pt[i].presentID & FG_PRESENT_ID) != 0;
++        if (!pt[i].actualPresentTime) continue;
++        vka_fps_seen(generated);
++        if (!generated) { pres_note(pt[i].presentID, pt[i].actualPresentTime / 1e9); continue; }
 +        static int told; if (!told++) VLOG("frame generation: first generated frame reported on screen by display timing");
-+        vka_fps_generated_seen();
 +    }
      // PEANUTS: raw driver feedback, correlated by present ID with the request below and SurfaceFlinger frame history. Disabled outside diagnosis.
      if (VKA_ENV("DM_VK_PRESENT_TRACE", 0)) for (uint32_t i = 0; i < n; i++)
          VLOG("present trace shown id=%u desired=%llu actual=%llu earliest=%llu margin=%llu poll=%llu",
-@@ -831,6 +839,7 @@ static VkFormat present_fmt(const pq_item *it, const vka_img *im) {
+@@ -791,19 +807,31 @@ static void frame_rate(double period) {
+     int fps = period > 0 ? (int)(1 / period + 0.5) : 0;
+     if (fps < 10 || fps > 240 || !g_win) return;
+     if (!VKA_ENV("DM_VK_FRAME_RATE", 1)) return;
+-    {   static int top; static uint64_t top_t;   // the highest rate within the hold; when the game last ran at it
+-        uint64_t now = now_ns(), hold = (uint64_t)VKA_ENV("DM_VK_FRAME_RATE_HOLD", 5000) * 1000000ull;
+-        if (fps >= top || !hold || now - top_t > hold) { top = fps; top_t = now; }
+-        fps = top;
++    uint64_t now = now_ns();
++    int hold_ms = VKA_ENV("DM_VK_FRAME_RATE_HOLD", 5000);
++    if (fps >= g_vote_peak || hold_ms <= 0 || now - g_vote_peak_at > (uint64_t)hold_ms * 1000000ull) {
++        g_vote_peak = fps; g_vote_peak_at = now;
+     }
+-    if (fps == g_fps_set) return;
++    fps = g_vote_peak;
++    if (fps == g_fps_set || (fps == g_vote_failed && now < g_vote_retry_at)) return;
+     static int (*set_rate)(ANativeWindow *, float, int8_t); static int looked;   // libnativewindow (API 30), not linked: -landroid does not carry it
+     if (!looked) { looked = 1; void *h = dlopen("libnativewindow.so", RTLD_NOW); if (h) set_rate = (int (*)(ANativeWindow *, float, int8_t))dlsym(h, "ANativeWindow_setFrameRate"); }
+-    int r = set_rate ? set_rate(g_win, (float)fps, ANATIVEWINDOW_FRAME_RATE_COMPATIBILITY_FIXED_SOURCE) : -1;
+-    VLOG("window frame rate %d fps%s", fps, r ? " (not taken)" : "");
++    if (!set_rate) return;
++    // Games use DEFAULT. FIXED_SOURCE describes content such as video that cannot change cadence.
++    int r = set_rate(g_win, (float)fps, ANATIVEWINDOW_FRAME_RATE_COMPATIBILITY_DEFAULT);
++    if (r) {
++        if (fps != g_vote_failed) VLOG("window frame rate request %d fps failed (%d)", fps, r);
++        g_vote_failed = fps; g_vote_retry_at = now + 2000000000ull;
++        return;
++    }
++    VLOG("window frame rate request %d fps accepted by surface", fps);
++    g_vote_failed = 0;
+     g_fps_set = fps; g_refresh_n = 1;   // the panel may switch within a few frames
+ }
+-void vka_present_rates(int *fps, double *hz) { if (fps) *fps = g_fps_set; if (hz) *hz = g_refresh_ns ? 1e9 / (double)g_refresh_ns : 0; }   // the pace line (vka_perf.c)
++void vka_present_rates(int *fps, double *hz) {
++    if (fps) *fps = atomic_load_explicit(&g_fps_set, memory_order_relaxed);
++    if (hz) { uint64_t ns = atomic_load_explicit(&g_refresh_ns, memory_order_relaxed); *hz = ns ? 1e9 / (double)ns : 0; }
++}
+ static int g_fg_on;   // frame generation on (present thread): its generated frames follow the panel's refresh (vka_framegen.c), so the refresh is read on while it runs
+ static void refresh_poll(void) {
+     if (!V.display_timing || !vk.vkGetRefreshCycleDurationGOOGLE) return;
+@@ -831,6 +859,7 @@ static VkFormat present_fmt(const pq_item *it, const vka_img *im) {
      return w;
  }
  static int present_one(const pq_item *it) {
@@ -1324,7 +1606,15 @@ index ddc8ea61cce1fdaa01d8024a5442bfc724cbd675..ea91339c1263cc51ce7f738198048919
      if (!g_surf || vka_hung()) return 0;
      { static int rw = -1; int w = rot_wanted(); if (rw >= 0 && w != rw) { VLOG("DM_VK_PRETRANSFORM=%d: new swapchain", w); g_recreate = 1; } rw = w; }
      if (!g_swap || g_recreate) { if (g_swap) { swap_destroy(0); } if (!swap_create()) return 0; }
-@@ -1024,7 +1033,7 @@ static int present_one(const pq_item *it) {
+@@ -858,6 +887,7 @@ static int present_one(const pq_item *it) {
+     uint64_t acq_dt = now_ns() - t0;
+     g_drawable_ns += acq_dt;
+     g_fg_acq_ns += acq_dt;   // PEANUTS(upstream-candidate): per-game-frame swapchain acquire wait
++    vka_fps_acquire(acq_dt, it->src != NULL);
+     if (r == VK_ERROR_OUT_OF_DATE_KHR) { g_recreate = 1; vka_tex_drop(im); return 0; }
+     if (r == VK_SUBOPTIMAL_KHR) suboptimal();   // presented this once; the next present recreates when the size or the rotation changed
+     if (r && r != VK_SUBOPTIMAL_KHR) { static _Atomic int n; if (atomic_fetch_add(&n, 1) < 8) VRED("vkAcquireNextImageKHR %d", r); vka_tex_drop(im); return 0; }
+@@ -1024,7 +1054,7 @@ static int present_one(const pq_item *it) {
              if (want < now) want = now;
              g_last_desired = want; want -= g_refresh_ns / 2;
          } else g_last_desired = 0;
@@ -1333,7 +1623,7 @@ index ddc8ea61cce1fdaa01d8024a5442bfc724cbd675..ea91339c1263cc51ce7f738198048919
          VkPresentTimesInfoGOOGLE ptv = {VK_STRUCTURE_TYPE_PRESENT_TIMES_INFO_GOOGLE, .swapchainCount = 1, .pTimes = &pt};
          VkPresentInfoKHR pi = {VK_STRUCTURE_TYPE_PRESENT_INFO_KHR, .pNext = V.display_timing ? &ptv : NULL, .waitSemaphoreCount = 1, .pWaitSemaphores = &g_sdone[idx], .swapchainCount = 1, .pSwapchains = &g_swap, .pImageIndices = &idx};
          // PEANUTS: trace the original target as well as the API timestamp; a midpoint request and a missed GPU deadline are different failures.
-@@ -1043,6 +1052,7 @@ static int present_one(const pq_item *it) {
+@@ -1043,6 +1073,7 @@ static int present_one(const pq_item *it) {
      if (rb) vka_rb_submitted(g_fr[k].fence, !r);   // PEANUTS: texture readback: the copies recorded above are done when this fence signals
      if (r == VK_ERROR_DEVICE_LOST || pr == VK_ERROR_DEVICE_LOST) vka_device_lost(r ? "the present's submission" : "vkQueuePresentKHR");
      if (r) { static _Atomic int n; if (atomic_fetch_add(&n, 1) < 8) VRED("present submission %d", r); return 0; }
@@ -1341,7 +1631,7 @@ index ddc8ea61cce1fdaa01d8024a5442bfc724cbd675..ea91339c1263cc51ce7f738198048919
      if (pr == VK_ERROR_OUT_OF_DATE_KHR) g_recreate = 1;
      else if (pr == VK_SUBOPTIMAL_KHR) suboptimal();
      else if (pr) { static _Atomic int n; if (atomic_fetch_add(&n, 1) < 8) VRED("vkQueuePresentKHR %d", pr); }
-@@ -1071,7 +1081,12 @@ static void *present_main(void *arg) {
+@@ -1071,13 +1102,18 @@ static void *present_main(void *arg) {
          g_fg_on = out_period > 0;
          if (out_period > 0) it.period = out_period;
          g_fg_acq_ns = 0; g_fg_gpu_ns = 0;   // PEANUTS(upstream-candidate)
@@ -1355,6 +1645,13 @@ index ddc8ea61cce1fdaa01d8024a5442bfc724cbd675..ea91339c1263cc51ce7f738198048919
          it.hold = ng ? hold : game_period;
          int shown = present_one(&it);
          prev_acq_ns = g_fg_acq_ns; prev_gpu_ns = g_fg_gpu_ns;   // PEANUTS(upstream-candidate)
+         if (shown) { dm_guest_frame_tick(); if (peanuts_tick) peanuts_tick(); }   // PEANUTS: the companion's per-frame tick (dm/peanuts)
+         if (!shown || !V.display_timing) pres_note(it.ticket, shown ? now_ns() / 1e9 : -1);
+-        vka_fps_note(shown, 0);
++        vka_fps_note(shown && g_present_ok, 0);
+         pthread_mutex_lock(&g_pmu);
+         if (it.ticket > g_pq_done) g_pq_done = it.ticket;
+         pthread_cond_broadcast(&g_pcv);
 diff --git a/dm/host/tests/t_android_fgpace.c b/dm/host/tests/t_android_fgpace.c
 index 96594418edd33750c0e35a39eca2c78c559d5420..2f2e8f9f5afe9cbed8d14a4202fb7e8e597310fe 100644
 --- a/dm/host/tests/t_android_fgpace.c
@@ -29687,6 +29984,19 @@ index 0000000000000000000000000000000000000000..9bb4b611491f048bc84257e52e7b2725
 +  }
 +
 +}
+diff --git a/dm/tools/log_digest.py b/dm/tools/log_digest.py
+index 32dd790f06f3da9e5792f6bb4e3fd5b411b765c1..280105d486c65a3e756d8a88476f763cee5b2a45 100755
+--- a/dm/tools/log_digest.py
++++ b/dm/tools/log_digest.py
+@@ -384,7 +384,7 @@ def error_line(line):
+ 
+ # ---------------------------------------------------------------- performance lines
+ 
+-FPS_RX = re.compile(r'^\[dm\] \[vk\] fps: ([\d.]+) game frames a second \(([\d.]+) ms\), ([\d.]+) presented')
++FPS_RX = re.compile(r'^\[dm\] \[vk\] fps: ([\d.]+) game frames a second \(([\d.]+) ms\), ([\d.]+) (?:presented|accepted by swapchain)')
+ TIMING_RX = re.compile(r'^\[dm\] \[nvn\] timing up to frame \d+: frame time p50 ([\d.]+) / p95 ([\d.]+) / max ([\d.]+)')
+ ONSCREEN_RX = re.compile(r'^\[dm\] \[nvn\] on-screen up to frame \d+: (\d+) frames, dropped (\d+).*?footprint (\d+) MiB.*?thermal (-?\d+)')
+ LONG_RX = re.compile(r'^\[dm\] \[longframe\] frame (\d+) \(([\d.]+) s\) whole frame ([\d.]+) ms')
 diff --git a/docs/advanced_settings.tsv b/docs/advanced_settings.tsv
 index a71c728b16e3d0f5aec2ec4127799a0da2353c34..326fcf4d30658dd66b9093af6aff302cca86a6d5 100644
 --- a/docs/advanced_settings.tsv
@@ -29713,7 +30023,7 @@ index 75cfa40074c0facfcbb8dfa656c9b3ec4dac4ced..5def96ab11228c6a8f805ea0ed035340
  DM_MARK_KEYS_STOP	switch	`1` drops the remaining `DM_KEYS` steps when `DM_MARK_DRAWS` logs its mark, so presses that only lead to the test scene stop there
 diff --git a/peanuts/docs/LSFG.md b/peanuts/docs/LSFG.md
 new file mode 100644
-index 0000000000000000000000000000000000000000..74f1d7de3b593cf1b2ba4ae9bb06f096d0a705a8
+index 0000000000000000000000000000000000000000..0287f5d747432ce18d1b74e15906f67ddfc81c75
 --- /dev/null
 +++ b/peanuts/docs/LSFG.md
 @@ -0,0 +1,39 @@
@@ -29744,10 +30054,10 @@ index 0000000000000000000000000000000000000000..74f1d7de3b593cf1b2ba4ae9bb06f096
 +- `frame generation: 25 shaders (<set>, capability bits ...) from <path> checked in ... ms` or `<set> shaders not used: <why>`.
 +- `frame generation: chain for WxH made in ... ms (<set> shaders)`.
 +- `frame generation: first generated frame(s) completed by the GPU`, `first generated frame handed to the swapchain`, `first generated frame reported on screen by display timing`.
-+- every 15 s: `frame generation stats (...)` and `fps: ... presented ...; in the last 15 s N generated frames handed to the display, M of them reported on screen`.
++- every 15 s: `frame generation stats (...)`, `fps: ... accepted by swapchain` and driver-confirmed native/generated counts when display timing is available. With generated acquire calls, the log also splits native and generated acquire times.
 +- `frame generation unavailable: <reason>`: the reason is also shown in the in-game panel (`Now: ...`).
 +
-+Frames are counted as presented only when `vkQueuePresentKHR` took them; "reported on screen" comes from `VK_GOOGLE_display_timing` and is late and incomplete by nature.
++Swapchain acceptance comes from `vkQueuePresentKHR`. Screen confirmations come separately from `VK_GOOGLE_display_timing` and can arrive late or be incomplete.
 +
 +## Tests
 +
@@ -30695,10 +31005,10 @@ index 0000000000000000000000000000000000000000..20feb2e1956ecbdebddfd0d073ac8ada
 +}
 diff --git a/peanuts/tests/lsfg/t_lsfg_vk.c b/peanuts/tests/lsfg/t_lsfg_vk.c
 new file mode 100644
-index 0000000000000000000000000000000000000000..3b2409afd93086191c249f1cd17370a77d54e313
+index 0000000000000000000000000000000000000000..d31c436a5a3fd55d3a7db97847a40d4ec6b8236f
 --- /dev/null
 +++ b/peanuts/tests/lsfg/t_lsfg_vk.c
-@@ -0,0 +1,338 @@
+@@ -0,0 +1,354 @@
 +// The real vka_framegen.c, lsfg_chain.c and lsfg_dll.c on a PC's Vulkan device (Mesa's software lavapipe in the tests), with the Khronos validation layer and its
 +// synchronization validation: any message of severity error fails the run. The shaders are the synthetic ones (fixtures.py): generate writes
 +// mix(previous, current, timestamp), so each generated frame is checked pixel by pixel against the two game frames it lies between. This checks the plumbing around
@@ -30734,7 +31044,17 @@ index 0000000000000000000000000000000000000000..3b2409afd93086191c249f1cd17370a7
 +}
 +static void log_clear(void) { g_nlog = 0; g_log[0] = 0; }
 +static int logged(const char *s) { return strstr(g_log, s) != NULL; }
-+uint64_t now_ns(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return (uint64_t)t.tv_sec * 1000000000ull + (uint64_t)t.tv_nsec; }
++static uint64_t g_test_time;
++static unsigned g_dispatches;
++static PFN_vkCmdDispatch real_dispatch;
++static void VKAPI_CALL count_dispatch(VkCommandBuffer cb, uint32_t x, uint32_t y, uint32_t z) {
++    g_dispatches++;
++    real_dispatch(cb, x, y, z);
++}
++uint64_t now_ns(void) {
++    if (g_test_time) return g_test_time;
++    struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return (uint64_t)t.tv_sec * 1000000000ull + (uint64_t)t.tv_nsec;
++}
 +
 +uint32_t vka_mem_type(uint32_t bits, VkMemoryPropertyFlags want, VkMemoryPropertyFlags avoid) {
 +    VkPhysicalDeviceMemoryProperties p; vk.vkGetPhysicalDeviceMemoryProperties(V.pd, &p);
@@ -30833,16 +31153,22 @@ index 0000000000000000000000000000000000000000..3b2409afd93086191c249f1cd17370a7
 +}
 +
 +// ---------- A run of game frames through vka_fg_frame ----------
-+typedef struct { int frames, generating, generated, state; char reason[400]; } run_t;
++typedef struct { int frames, generating, generated, state; unsigned idle_dispatches; char reason[400]; } run_t;
 +static uint64_t g_frame;
 +static run_t run(int frames, double period, int check) {
++    static uint64_t frame_time = 1000000000ull;
 +    run_t r = {0};
 +    double hold, outp;
 +    for (int i = 0; i < frames; i++) {
-+        uint64_t t0 = now_ns(), n = g_frame++;
++        uint64_t n = g_frame++;
 +        game_draw(n);
 +        vka_img *gen[VKA_FG_MAX];
++        // Present fixtures at known intervals. Lavapipe execution and validation still run on the real queue.
++        g_test_time = frame_time += (uint64_t)(period * 1e9 + 0.5);
++        g_dispatches = 0;
 +        int ng = vka_fg_frame(n, NULL, period, g_timeline, 0, 0, 0, gen, &hold, &outp);
++        g_test_time = 0;
++        if (!ng && g_dispatches > r.idle_dispatches) r.idle_dispatches = g_dispatches;
 +        CHECK(ng >= 0 && ng <= VKA_FG_MAX, "ng %d", ng);
 +        r.frames++;
 +        if (ng) {
@@ -30857,10 +31183,6 @@ index 0000000000000000000000000000000000000000..3b2409afd93086191c249f1cd17370a7
 +                CHECK(compare(gen[g], n, 0.0) > 4 && compare(gen[g], n, 1.0) > 4, "the generated frame is a copy of a game frame");
 +            }
 +        }
-+        // the game's pace in real time (the pacer measures it)
-+        uint64_t want = (uint64_t)(period * 1e9), used = now_ns() - t0;
-+        if (getenv("LSFG_TIMES")) printf("frame %llu: %.1f ms, ng %d\n", (unsigned long long)n, used / 1e6, ng);
-+        if (used < want) usleep((useconds_t)((want - used) / 1000));
 +    }
 +    r.state = nxhost_framegen_status(r.reason, sizeof r.reason);
 +    return r;
@@ -30937,6 +31259,7 @@ index 0000000000000000000000000000000000000000..3b2409afd93086191c249f1cd17370a7
 +    real_submit = vk.vkQueueSubmit; vk.vkQueueSubmit = fail_submit;
 +    real_create_image = vk.vkCreateImage; vk.vkCreateImage = count_create;
 +    real_destroy_image = vk.vkDestroyImage; vk.vkDestroyImage = count_destroy;
++    real_dispatch = vk.vkCmdDispatch; vk.vkCmdDispatch = count_dispatch;
 +    ((PFN_vkGetDeviceQueue)vkGetDeviceProcAddr(V.dev, "vkGetDeviceQueue"))(V.dev, 0, 0, &V.q);
 +    pthread_mutex_init(&V.qmu, NULL); V.ub_align = 256; V.display_timing = 1;
 +    VkSemaphoreTypeCreateInfo st = {VK_STRUCTURE_TYPE_SEMAPHORE_TYPE_CREATE_INFO, .semaphoreType = VK_SEMAPHORE_TYPE_TIMELINE};
@@ -31005,6 +31328,9 @@ index 0000000000000000000000000000000000000000..3b2409afd93086191c249f1cd17370a7
 +    nxhost_framegen_set(1, 2, 0, 100);
 +    r = run(90, 1.0 / 60, 0);
 +    CHECK(r.generated == 0 && r.state == 2 && g_fg_state == 2 && strstr(r.reason, "no refresh left"), "60 on 60: %d generated, state %d (%s)", r.generated, r.state, r.reason);
++    CHECK(r.idle_dispatches == 29, "idle chain should record mipmaps and alpha only: %u dispatches", r.idle_dispatches);
++    r = run(30, P, 1);
++    CHECK(r.generating >= 5, "generation did not resume using the saved alpha history");
 +    off();
 +    printf("  60 fps on 60 Hz: not generating, reason reported: ok\n");
 +
