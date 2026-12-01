@@ -31353,3 +31353,17 @@ diff --git a/dm/gfx/vk_android/vka_fg_pace.h b/dm/gfx/vk_android/vka_fg_pace.h
          double n = gp * 1e9 / (double)rns;   // refreshes in a game frame (60 fps on 120.46 Hz: 2.01; on 60.00 Hz: 1.00)
          size_t fit = n < 1.9 ? 0 : (size_t)(n + 0.1) - 1;
          if (ng > fit) { ng = fit; o.capped = 1; pacer->issued = ng; }   // the pacer counts what was generated (its unloaded rate is measured on frames without)
+
+diff --git a/dm/gfx/vk_android/lsfg/lsfg_pacer.c b/dm/gfx/vk_android/lsfg/lsfg_pacer.c
+--- a/dm/gfx/vk_android/lsfg/lsfg_pacer.c
++++ b/dm/gfx/vk_android/lsfg/lsfg_pacer.c
+@@ -130,6 +130,9 @@
+     }
+     update_limit(p, now, 1.0f / p->smoothed_interval, target, ceiling);
++    // In display-refresh target mode, keep the configured generation capacity available.
++    // The output_credit accumulator already distributes fractional frames to match the display rate;
++    // the adaptive probe/backoff must not switch generation off just because the game's FPS is lower.
++    p->limit = ceiling;
+     size_t allowed = zmin(p->limit, ceiling);
+     float desired_outputs = p->smoothed_interval * target;
+     if (!allowed || desired_outputs <= 1.0f) { p->output_credit = 0; return none; }
