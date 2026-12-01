@@ -31340,7 +31340,7 @@ diff --git a/dm/gfx/vk_android/vka_framegen.c b/dm/gfx/vk_android/vka_framegen.c
 diff --git a/dm/gfx/vk_android/vka_fg_pace.h b/dm/gfx/vk_android/vka_fg_pace.h
 --- a/dm/gfx/vk_android/vka_fg_pace.h
 +++ b/dm/gfx/vk_android/vka_fg_pace.h
-@@ -38,7 +38,9 @@ static inline vka_fg_pace_out vka_fg_pace_step(lsfg_pacer *pacer, uint64_t *count, uint32_t *warm_streak,
+@@ -38,7 +38,10 @@ static inline vka_fg_pace_out vka_fg_pace_step(lsfg_pacer *pacer, uint64_t *count, uint32_t *warm_streak,
      size_t ng = o.warm && *warm_streak >= 2 ? plan.generations : 0;
      if (ng > capacity) ng = capacity;
 -    if (ng && rns && period > 0) {
@@ -31356,7 +31356,7 @@ diff --git a/dm/gfx/vk_android/vka_fg_pace.h b/dm/gfx/vk_android/vka_fg_pace.h
 diff --git a/dm/gfx/vk_android/lsfg/lsfg_pacer.c b/dm/gfx/vk_android/lsfg/lsfg_pacer.c
 --- a/dm/gfx/vk_android/lsfg/lsfg_pacer.c
 +++ b/dm/gfx/vk_android/lsfg/lsfg_pacer.c
-@@ -130,5 +130,8 @@
+@@ -130,5 +130,9 @@
      }
      update_limit(p, now, 1.0f / p->smoothed_interval, target, ceiling);
 +    // In display-refresh target mode, keep the configured generation capacity available.
