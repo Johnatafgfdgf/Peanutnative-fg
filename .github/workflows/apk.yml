@@ -9,6 +9,7 @@ on:
     branches: [main]
     paths:
       - .github/workflows/apk.yml
+      - fg.patch
   workflow_dispatch:
     inputs:
       app_id:
