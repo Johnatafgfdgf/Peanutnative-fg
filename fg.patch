@@ -1018,7 +1018,7 @@ index 9cd4c9b59b975b839655b1a2bdcafa457cdb6f9b..5eb64c5ea0ee7040b234d3b14f50a050
  
  // The GPU's busy time a frame, averaged over up to 32 recent frames whose time is in (vka_exec.c reads two timestamps per submission; a frame's time is in 8 frames
 diff --git a/dm/gfx/vk_android/vka_framegen.c b/dm/gfx/vk_android/vka_framegen.c
-index faf84990dd201014dbab9edb2d85bcc1de72c88d..39e049ad53491bd159f3b4d190e8ed00f5f8d4cb 100644
+index faf84990dd201014dbab9edb2d85bcc1de72c88d..8a8df496557dcf9f9b1a6318eb67495e305eb544 100644
 --- a/dm/gfx/vk_android/vka_framegen.c
 +++ b/dm/gfx/vk_android/vka_framegen.c
 @@ -3,7 +3,9 @@
@@ -1199,17 +1199,7 @@ index faf84990dd201014dbab9edb2d85bcc1de72c88d..39e049ad53491bd159f3b4d190e8ed00
          return 0;
      }
      if (!load()) { vka_fps_fg(-1, 1); return 0; }
-@@ -256,6 +326,9 @@ int vka_fg_frame(uint64_t serial, const int *crop, double period, uint64_t fence
-     // (DM_PRESENT_INTERVAL=display, 8.3 ms at 120 Hz) whatever its limit
-     int nxhost_fps_limit_get(void) __attribute__((weak)), nxhost_fps_decoupled(void) __attribute__((weak));
-     { int lim = &nxhost_fps_limit_get ? nxhost_fps_limit_get() : 0; if (lim > 0 && period < 1.0 / lim) period = 1.0 / lim; }
-+    // DM_VK_FG_REFRESH_CAP=0: no cap (a driver whose display timing reports a refresh the panel does not run at)
-+    uint64_t rns = VKA_ENV("DM_VK_FG_REFRESH_CAP", 1) ? vka_refresh_ns() : 0;
-+    target = vka_fg_target(target, rns);
-     // The window's frame rate: a shorter output period at once, a longer one only after it held for 2 s. DKB switches its own present interval between 1 and 2 (60 and
-     // 30 fps) many times a minute, and each switch would change the panel's mode (120 <-> 60 Hz); the generated frames are paced by hold, not by the panel's rate
-     double want = target > 0 ? 1.0 / target : period / (mult < 2 ? 2 : mult > 4 ? 4 : mult), tnow = mono_s();
-@@ -271,7 +344,7 @@ int vka_fg_frame(uint64_t serial, const int *crop, double period, uint64_t fence
+@@ -271,7 +341,7 @@ int vka_fg_frame(uint64_t serial, const int *crop, double period, uint64_t fence
      VkFormatProperties fp = {0}; vk.vkGetPhysicalDeviceFormatProperties(V.pd, im->f.vk, &fp);
      if (!im->inited || im->aspect != VK_IMAGE_ASPECT_COLOR_BIT || im->f.kind || im->samples != 1 || !(fp.optimalTilingFeatures & VK_FORMAT_FEATURE_BLIT_SRC_BIT) || cw <= 0 || ch <= 0) {
          VRED_ONCE("frame generation: window texture serial %llu (format %#x) cannot be copied into the chain: not generating", (unsigned long long)im->serial, im->d.format);
@@ -1218,7 +1208,7 @@ index faf84990dd201014dbab9edb2d85bcc1de72c88d..39e049ad53491bd159f3b4d190e8ed00
      }
      // A window texture over an image of another format: copied bit for bit (both 32-bit formats, one sample) into the RGBA8 input (lsfg_chain.c LSFG_FORMAT), so the chain reads it in its own format.
      // Any other format has no such copy into the input: no frame generated
-@@ -279,18 +352,19 @@ int vka_fg_frame(uint64_t serial, const int *crop, double period, uint64_t fence
+@@ -279,18 +349,23 @@ int vka_fg_frame(uint64_t serial, const int *crop, double period, uint64_t fence
      if (wv && (wv != VK_FORMAT_R8G8B8A8_UNORM || !(fp.optimalTilingFeatures & VK_FORMAT_FEATURE_TRANSFER_SRC_BIT) || !(im->usage & VK_IMAGE_USAGE_TRANSFER_SRC_BIT))) {
          VRED_ONCE("frame generation: window texture serial %llu (NVN format %#x, VkFormat %d) shares an image of VkFormat %d (owner serial %llu) and cannot be copied into the chain in its own format: not generating",
                    (unsigned long long)serial, format, wv, im->f.vk, (unsigned long long)im->serial);
@@ -1238,11 +1228,14 @@ index faf84990dd201014dbab9edb2d85bcc1de72c88d..39e049ad53491bd159f3b4d190e8ed00
      F.pacer.decoupled = &nxhost_fps_decoupled && nxhost_fps_decoupled();   // the game's speed follows its measured rate (hle_fpslock.c sead_rate), not only held by the limiter
      F.pacer.min_base = (float)VKA_ENV("DM_LSFG_MIN_FPS", 30);   // its floor (live)
 -    // DM_VK_FG_REFRESH_CAP=0: no cap (a driver whose display timing reports a refresh the panel does not run at)
--    uint64_t rns = VKA_ENV("DM_VK_FG_REFRESH_CAP", 1) ? vka_refresh_ns() : 0;
++    // Keep the window's rate request above the current refresh if needed so Android can switch modes.
++    // DM_VK_FG_REFRESH_CAP=0 disables the pacing cap for unreliable display timing.
+     uint64_t rns = VKA_ENV("DM_VK_FG_REFRESH_CAP", 1) ? vka_refresh_ns() : 0;
++    target = vka_fg_target(target, rns);
      uint64_t count = F.count;
      // PEANUTS(upstream-candidate): break FIFO/display_timing slowdown feedback loop in vka_fg_pace_step
      vka_fg_pace_out po = vka_fg_pace_step(&F.pacer, &F.count, &F.warm_streak, LSFG_MAX_GENERATIONS, mult, target, period, rns, mono_s(), F.prev_ng, acq_s, game_wait_s);
-@@ -309,9 +383,20 @@ int vka_fg_frame(uint64_t serial, const int *crop, double period, uint64_t fence
+@@ -309,9 +384,20 @@ int vka_fg_frame(uint64_t serial, const int *crop, double period, uint64_t fence
          if (!F.pool) { VkCommandPoolCreateInfo pi = {VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO, .flags = VK_COMMAND_POOL_CREATE_RESET_COMMAND_BUFFER_BIT, .queueFamilyIndex = V.qf}; vk.vkCreateCommandPool(V.dev, &pi, NULL, &F.pool); }
          VkCommandBufferAllocateInfo ai = {VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO, .commandPool = F.pool, .level = VK_COMMAND_BUFFER_LEVEL_PRIMARY, .commandBufferCount = 1};
          VkFenceCreateInfo fi = {VK_STRUCTURE_TYPE_FENCE_CREATE_INFO, .flags = VK_FENCE_CREATE_SIGNALED_BIT};
@@ -1265,7 +1258,7 @@ index faf84990dd201014dbab9edb2d85bcc1de72c88d..39e049ad53491bd159f3b4d190e8ed00
      if (F.fr[k].held) { vka_tex_drop(F.fr[k].held); F.fr[k].held = NULL; }
      vk.vkResetFences(V.dev, 1, &F.fr[k].fence);
      VkCommandBuffer cb = F.fr[k].cb; vk.vkResetCommandBuffer(cb, 0);
-@@ -335,7 +420,13 @@ int vka_fg_frame(uint64_t serial, const int *crop, double period, uint64_t fence
+@@ -335,7 +421,13 @@ int vka_fg_frame(uint64_t serial, const int *crop, double period, uint64_t fence
                         .commandBufferCount = 1, .pCommandBuffers = &cb};
      pthread_mutex_lock(&V.qmu); VkResult r = vk.vkQueueSubmit(V.q, 1, &si, F.fr[k].fence); pthread_mutex_unlock(&V.qmu);
      F.fr[k].held = im;   // the window texture stays alive until this submission is done
@@ -1280,7 +1273,7 @@ index faf84990dd201014dbab9edb2d85bcc1de72c88d..39e049ad53491bd159f3b4d190e8ed00
      { static int last, left; int d = VKA_ENV("DM_LSFG_DUMP", 0);   // (see fg_dump)
        if (d != last) { last = d; left = d > 0 ? d : 0; }
        if (left > 0 && ng) { left--; fg_dump(k, count, ng); } }
-@@ -352,6 +443,17 @@ int vka_fg_frame(uint64_t serial, const int *crop, double period, uint64_t fence
+@@ -352,6 +444,17 @@ int vka_fg_frame(uint64_t serial, const int *crop, double period, uint64_t fence
          static int logged; if (st2 == 1 && !logged) { logged = 1; VLOG("frame generation: first %zu generated frame(s), game frame interval %.1f ms", ng, interval * 1e3); }
      }
      was_capped = st2 == 2 && capped;
