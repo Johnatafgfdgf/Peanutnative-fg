@@ -1,21 +1,22 @@
 # Progress
 
-M0 starts from the full-profile distribution baseline recorded in BASELINE.md. M1 targets avoidable LSFG work and Android surface voting. M2 targets native presentation and frame-generation timing. Review synchronization and run the packaged profile verification before handing off an APK. Later milestones depend on controlled device evidence.
-
 ## Implemented
 
-- M0: inspected the source, patch, workflow and run log. The baseline APK was independently checked against all 87 shipping title IDs, DEX launcher rows and generated runtime profile bytes. The host equivalence script covered all 173 source profiles.
-- M1: switched Surface voting to the Android game compatibility setting, separated failed votes from accepted votes, reset the hold on surface replacement, and removed beta dispatches on frames with no generation. Kept history recording, the existing synchronization, fixed multipliers and the all-profile APK configuration.
-- M2: separated native and synthetic acquire durations, swapchain acceptance and display confirmations, and logged cold compute pipeline creation time. Made ADPF symbol initialization atomic across callers and report platform creation failures. Queue-aware per-pass GPU timing, native low-FPS percentiles and a paired physical run remain open.
+- M0 verified the upstream base, current GitHub patch, historical ZIP, workflow and device log. The reference APK was checked against all 87 shipping title IDs, DEX launcher rows and generated runtime profile bytes. The profile equivalence script covers 173 source profiles.
+- M1 uses Android's game Surface vote, resets its hold on surface replacement and tracks API success separately from the panel's refresh. The FG chain keeps mipmap and alpha history on frames without output when it can be useful. It skips all per-frame FG GPU work when the fixed-mode refresh ceiling leaves no output slot. After a gap it requires two submitted alpha predecessors before interpolation.
+- M2 separates native and generated acquire durations, successful swapchain acceptance and display confirmations, and logs cold compute-pipeline creation time. ADPF entry point initialization is synchronized. The trace comparator reports on-screen cadence and low FPS from actual display timings.
+- Code touched by this cycle is in `dm/gfx/vk_android/{lsfg/lsfg.h,lsfg/lsfg_chain.c,vka.h,vka_framegen.c,vka_fps.c,vka_perf.c,vka_present.c}`, `dm/tools/log_digest.py` and the LSFG Vulkan test. Distribution changes are in `fg.patch` and `.github/workflows/apk.yml`. The workflow uploads the full-profile experimental APK as an Actions artifact.
 
 ## Validation
 
-- `make -C dm/host/tests android-fgpace android-panel`: both pass on host with Clang ASan/UBSan.
-- `python3 peanuts/tests/test_running_display.py`, `python3 dm/tools/tests/test_android_games.py`, `python3 dm/tools/tests/test_log_digest.py`: 2, 3 and 24 passed.
-- `sh peanuts/scripts/check-runtime-profile.sh`: baseline equivalence passed on 173 source profiles. Also runs in experimental CI.
-- `LSFG_REQUIRE_VULKAN=1 python3 peanuts/tests/test_lsfg.py`: real chain on software Vulkan with synchronization validation and a synthetic fixture. The regression counts idle dispatches and verifies resumed frame output.
-- The branch workflow builds `dev.nxnative.android.nexttest`, verifies packaged assets byte for byte and uploads an Actions artifact.
+- Forward application of the generated patch on clean upstream reproduced the staged source tree.
+- `make -C dm/host/tests android-fgpace android-panel`: both pass with Clang ASan/UBSan.
+- `python3 peanuts/tests/test_running_display.py`, `python3 dm/tools/tests/test_android_games.py`, `python3 dm/tools/tests/test_log_digest.py`, `python3 dm/tools/tests/test_docs.py`: 2, 3, 24 and 11 passed.
+- `sh peanuts/scripts/check-runtime-profile.sh`: compiler/runtime equivalence passed for 173 source profiles and is checked again in CI.
+- `LSFG_REQUIRE_VULKAN=1 python3 peanuts/tests/test_lsfg.py`: validates actual software Vulkan recording and submits with synthetic fixtures. It checks idle dispatch count, recovery, fixed x2/x3/x4 output, flow/size changes, rejection and failed-submission recovery.
+- `python3 -m unittest discover -s tools`: four display-trace analysis tests passed.
+- The first experimental CI run 46700483345 built the ARM64 APK, passed the tests, compared all 87 packaged runtime profile bytes and uploaded the artifact. A subsequent commit tightens the hard-cap idle path, so use the artifact of the most recent successful run.
 
 ## Next device run
 
-Repeat the BASELINE/experimental comparison in BENCHMARKS.md. Use the new counters to identify which acquisition class dominates, whether accepted Surface votes alter effective refresh, and whether cold startup belongs to pipeline creation. If GPU submission remains the limit, measure the copy, history and generation sections separately before introducing an adaptive scheduling budget or moving Vulkan work to another queue.
+Repeat the baseline and experimental comparison in BENCHMARKS.md. Measure effective refresh, acquire waits by class and cold pipeline creation. If shared GPU scheduling still limits the game, collect per-pass device timestamps and queue pressure before changing admission, threading or resource ownership. The device's effective frequency, sustained FPS and native rendering percentiles remain pending.
