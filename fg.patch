@@ -1,5 +1,5 @@
 diff --git a/android/NOTICE.md b/android/NOTICE.md
-index e9d3fcd..4614f43 100644
+index e9d3fcdac8ad11545949cb2776203dd3d1dde7e8..4614f4352f1fbf7aae119514dfd8306309438ff9 100644
 --- a/android/NOTICE.md
 +++ b/android/NOTICE.md
 @@ -10,6 +10,8 @@ whole under the GNU General Public License, version 3 or later ([COPYING](../dm/
@@ -12,7 +12,7 @@ index e9d3fcd..4614f43 100644
  [`InstEmitAmpereMesh.cs`](../dm/third_party/ryujinx/src/Ryujinx.Graphics.Shader/Instructions/InstEmitAmpereMesh.cs), ported from
  [switch2mac](https://github.com/azmasm/switch2mac)'s `nx2_lower` (from [Eglantine](https://github.com/djihads80/eglantine)), GPL-3.0-or-later
 diff --git a/android/app/src/jvmtest/java/dev/peanuts/smooth/SmoothJvmTest.java b/android/app/src/jvmtest/java/dev/peanuts/smooth/SmoothJvmTest.java
-index 3dbc1f4..a881a00 100644
+index 3dbc1f48a371053fa1e4c8f9774d06b492ccd93e..a881a00a14a6efb582f3aa6b7e324a10896d83de 100644
 --- a/android/app/src/jvmtest/java/dev/peanuts/smooth/SmoothJvmTest.java
 +++ b/android/app/src/jvmtest/java/dev/peanuts/smooth/SmoothJvmTest.java
 @@ -61,6 +61,12 @@ public final class SmoothJvmTest {
@@ -29,7 +29,7 @@ index 3dbc1f4..a881a00 100644
          eq(null, PlayerWords.frameGen(null));
  
 diff --git a/android/app/src/main/java/dev/nxnative/android/Lsfg.java b/android/app/src/main/java/dev/nxnative/android/Lsfg.java
-index a287d39..8c19937 100644
+index a287d3944484f132dc62b44e835c81a656064e9b..8c199370f45e4f90fd418bad2c7a69877ba7764d 100644
 --- a/android/app/src/main/java/dev/nxnative/android/Lsfg.java
 +++ b/android/app/src/main/java/dev/nxnative/android/Lsfg.java
 @@ -59,39 +59,66 @@ final class Lsfg {
@@ -115,7 +115,7 @@ index a287d39..8c19937 100644
  
 diff --git a/android/app/src/main/java/dev/nxnative/android/LsfgDll.java b/android/app/src/main/java/dev/nxnative/android/LsfgDll.java
 new file mode 100644
-index 0000000..c315cd2
+index 0000000000000000000000000000000000000000..c315cd23c6f845bc63a921c7482e6e933b33e440
 --- /dev/null
 +++ b/android/app/src/main/java/dev/nxnative/android/LsfgDll.java
 @@ -0,0 +1,129 @@
@@ -249,7 +249,7 @@ index 0000000..c315cd2
 +    }
 +}
 diff --git a/android/app/src/main/java/dev/nxnative/android/MainActivity.java b/android/app/src/main/java/dev/nxnative/android/MainActivity.java
-index c1f31a4..3eb0955 100644
+index c1f31a4af35b4aed2f7d4c5304b3ae97a2fa9952..3eb09555d8a77a6d4e7f5009b5cfa90344b5d234 100644
 --- a/android/app/src/main/java/dev/nxnative/android/MainActivity.java
 +++ b/android/app/src/main/java/dev/nxnative/android/MainActivity.java
 @@ -486,12 +486,18 @@ public final class MainActivity extends Activity {
@@ -285,7 +285,7 @@ index c1f31a4..3eb0955 100644
          }
          String path = PathUtil.treeToPath(data.getData());
 diff --git a/android/app/src/main/java/dev/nxnative/android/Overlay.java b/android/app/src/main/java/dev/nxnative/android/Overlay.java
-index 463f402..88f26f5 100644
+index 463f4024b6aa3295ae4c5ebd76ad0ffc7ad4fd59..88f26f5e1c2b7e0047d93e60ccc159546ccacfb3 100644
 --- a/android/app/src/main/java/dev/nxnative/android/Overlay.java
 +++ b/android/app/src/main/java/dev/nxnative/android/Overlay.java
 @@ -227,7 +227,8 @@ final class Overlay {
@@ -299,7 +299,7 @@ index 463f402..88f26f5 100644
          if (gpu && fresh && rate[5] >= 0) line(s, String.format(Locale.ROOT, "GPU %.1f ms", rate[5]));
          if (cpu) caps(s);
 diff --git a/android/app/src/main/java/dev/peanuts/smooth/PlayerWords.java b/android/app/src/main/java/dev/peanuts/smooth/PlayerWords.java
-index 7677330..9891964 100644
+index 7677330e1117e05e822fe2602ea58cbe68251830..989196433e4f8da08f67cbc597047c16f5ff286c 100644
 --- a/android/app/src/main/java/dev/peanuts/smooth/PlayerWords.java
 +++ b/android/app/src/main/java/dev/peanuts/smooth/PlayerWords.java
 @@ -51,6 +51,11 @@ public final class PlayerWords {
@@ -315,7 +315,7 @@ index 7677330..9891964 100644
          if (why.startsWith("the GPU lacks")) return "Now: this phone's GPU cannot run it.";
          if (why.startsWith("the frame generation chain could not be made")) return "Now: could not start. Share log has the details.";
 diff --git a/android/host/CMakeLists.txt b/android/host/CMakeLists.txt
-index e19d178..338f974 100644
+index e19d1786352e9a5b47daa77dabac5203feba0f9f..338f974f11088f893f460d97a1724ddd9a862805 100644
 --- a/android/host/CMakeLists.txt
 +++ b/android/host/CMakeLists.txt
 @@ -95,6 +95,13 @@ option(NX_LSFG "Lossless Scaling frame generation (GPL-3.0-or-later)" ON)
@@ -353,7 +353,7 @@ index e19d178..338f974 100644
  
  if(NX_GENERIC_HOST)
 diff --git a/dm/gfx/vk_android/lsfg/LICENSE.md b/dm/gfx/vk_android/lsfg/LICENSE.md
-index 07d5555..bd29050 100644
+index 07d5555fa0f1d3f3824eafc04590ad8bc8fc7f47..bd29050c16271f8bad90fbf401e0b14ded4e4a9b 100644
 --- a/dm/gfx/vk_android/lsfg/LICENSE.md
 +++ b/dm/gfx/vk_android/lsfg/LICENSE.md
 @@ -18,3 +18,4 @@ this repository or of any APK.
@@ -362,7 +362,7 @@ index 07d5555..bd29050 100644
  | `lsfg.h` | the headers of those |
 +| `lsfg_dxbc.cpp`, `lsfg_dxbc.h` | Peanuts Native (GPL-3.0-or-later): the call into DXVK's DXBC compiler (`dm/third_party/dxbc`, zlib license) that takes over the shaders of a `Lossless.dll` that has DXBC only, as lsfg-vk 1.0 and Eden's first version did |
 diff --git a/dm/gfx/vk_android/lsfg/lsfg.h b/dm/gfx/vk_android/lsfg/lsfg.h
-index 5607d62..85dc1d6 100644
+index 5607d62ac02a0f1500631f9c385086b37633964b..85dc1d624203b635eaf4c7d96e5a9044ab51801c 100644
 --- a/dm/gfx/vk_android/lsfg/lsfg.h
 +++ b/dm/gfx/vk_android/lsfg/lsfg.h
 @@ -12,16 +12,38 @@
@@ -410,7 +410,7 @@ index 5607d62..85dc1d6 100644
  // ---------- The pacer (lsfg_pacer.c): how many frames to generate for the next game frame ----------
  typedef struct {
 diff --git a/dm/gfx/vk_android/lsfg/lsfg_dll.c b/dm/gfx/vk_android/lsfg/lsfg_dll.c
-index 66dd01d..d40d188 100644
+index 66dd01d2795305d12ebecbeece6a8e6e962e1a1a..d40d188ce01603958134db5923e44e9f043f97aa 100644
 --- a/dm/gfx/vk_android/lsfg/lsfg_dll.c
 +++ b/dm/gfx/vk_android/lsfg/lsfg_dll.c
 @@ -5,10 +5,13 @@
@@ -851,7 +851,7 @@ index 66dd01d..d40d188 100644
  }
 diff --git a/dm/gfx/vk_android/lsfg/lsfg_dxbc.cpp b/dm/gfx/vk_android/lsfg/lsfg_dxbc.cpp
 new file mode 100644
-index 0000000..3f8f127
+index 0000000000000000000000000000000000000000..3f8f12767c01b760a803914dea6b86da3c893af1
 --- /dev/null
 +++ b/dm/gfx/vk_android/lsfg/lsfg_dxbc.cpp
 @@ -0,0 +1,50 @@
@@ -907,7 +907,7 @@ index 0000000..3f8f127
 +}
 diff --git a/dm/gfx/vk_android/lsfg/lsfg_dxbc.h b/dm/gfx/vk_android/lsfg/lsfg_dxbc.h
 new file mode 100644
-index 0000000..63e0554
+index 0000000000000000000000000000000000000000..63e0554794a9d5e4b62a11b34a90abeb4eb25152
 --- /dev/null
 +++ b/dm/gfx/vk_android/lsfg/lsfg_dxbc.h
 @@ -0,0 +1,15 @@
@@ -927,7 +927,7 @@ index 0000000..63e0554
 +}
 +#endif
 diff --git a/dm/gfx/vk_android/vka.h b/dm/gfx/vk_android/vka.h
-index 289c5a3..bf5eb53 100644
+index 289c5a33ad4f8f356a09cfd5e98baecf1b6cc27e..bf5eb53f7ad0390f16e86ece3495198094ab0a3d 100644
 --- a/dm/gfx/vk_android/vka.h
 +++ b/dm/gfx/vk_android/vka.h
 @@ -712,6 +712,7 @@ void vka_present_init(void);
@@ -938,8 +938,36 @@ index 289c5a3..bf5eb53 100644
  // PEANUTS(upstream-candidate): Frame generation (vka_framegen.c; LSFG in lsfg/, GPL-3.0-or-later): for the game frame about to be presented (its window texture, crop, period, timeline value, NVN format,
  // and the previous game frame's display-acquire and game-wait durations in seconds), the images
  // to present before it (gen, at most VKA_FG_MAX, the present takes its own references), how long each image of this frame should stay (hold, seconds; 0 = the game's period)
+diff --git a/dm/gfx/vk_android/vka_fg_pace.h b/dm/gfx/vk_android/vka_fg_pace.h
+index 720703615fb692b5a778ad5b1d1716f117029ba0..db707f16d734bac4d1148a90187644a55a8afd5c 100644
+--- a/dm/gfx/vk_android/vka_fg_pace.h
++++ b/dm/gfx/vk_android/vka_fg_pace.h
+@@ -19,6 +19,12 @@ typedef struct {
+     double hold;
+ } vka_fg_pace_out;
+ 
++static inline int vka_fg_target(int target, uint64_t refresh_ns) {
++    if (target <= 0 || !refresh_ns) return target;
++    double refresh_fps = round(1e9 / (double)refresh_ns);
++    return refresh_fps >= 1 && refresh_fps < target ? (int)refresh_fps : target;
++}
++
+ static inline vka_fg_pace_out vka_fg_pace_step(lsfg_pacer *pacer, uint64_t *count, uint32_t *warm_streak,
+                                                size_t capacity, int mult, int target, double period, uint64_t rns,
+                                                double now, size_t prev_ng, double acq_s, double game_wait_s) {
+@@ -41,7 +47,9 @@ static inline vka_fg_pace_out vka_fg_pace_step(lsfg_pacer *pacer, uint64_t *coun
+     *warm_streak = o.warm ? *warm_streak + 1 : 0;
+     size_t ng = o.warm && *warm_streak >= 2 ? plan.generations : 0;
+     if (ng > capacity) ng = capacity;
+-    if (ng && rns && period > 0) {
++    // Target mode budgets fractional output across game frames with the target already capped to the display.
++    // The per-frame ceiling is only needed for fixed multipliers.
++    if (target <= 0 && ng && rns && period > 0) {
+         double gp = pacer->smoothed_interval > period ? pacer->smoothed_interval : period;
+         double n = gp * 1e9 / (double)rns;   // refreshes in a game frame (60 fps on 120.46 Hz: 2.01; on 60.00 Hz: 1.00)
+         size_t fit = n < 1.9 ? 0 : (size_t)(n + 0.1) - 1;
 diff --git a/dm/gfx/vk_android/vka_fps.c b/dm/gfx/vk_android/vka_fps.c
-index 9cd4c9b..5eb64c5 100644
+index 9cd4c9b59b975b839655b1a2bdcafa457cdb6f9b..5eb64c5ea0ee7040b234d3b14f50a0501866e77a 100644
 --- a/dm/gfx/vk_android/vka_fps.c
 +++ b/dm/gfx/vk_android/vka_fps.c
 @@ -6,18 +6,21 @@
@@ -990,7 +1018,7 @@ index 9cd4c9b..5eb64c5 100644
  
  // The GPU's busy time a frame, averaged over up to 32 recent frames whose time is in (vka_exec.c reads two timestamps per submission; a frame's time is in 8 frames
 diff --git a/dm/gfx/vk_android/vka_framegen.c b/dm/gfx/vk_android/vka_framegen.c
-index faf8499..c641e1b 100644
+index faf84990dd201014dbab9edb2d85bcc1de72c88d..39e049ad53491bd159f3b4d190e8ed00f5f8d4cb 100644
 --- a/dm/gfx/vk_android/vka_framegen.c
 +++ b/dm/gfx/vk_android/vka_framegen.c
 @@ -3,7 +3,9 @@
@@ -1171,7 +1199,17 @@ index faf8499..c641e1b 100644
          return 0;
      }
      if (!load()) { vka_fps_fg(-1, 1); return 0; }
-@@ -271,7 +341,7 @@ int vka_fg_frame(uint64_t serial, const int *crop, double period, uint64_t fence
+@@ -256,6 +326,9 @@ int vka_fg_frame(uint64_t serial, const int *crop, double period, uint64_t fence
+     // (DM_PRESENT_INTERVAL=display, 8.3 ms at 120 Hz) whatever its limit
+     int nxhost_fps_limit_get(void) __attribute__((weak)), nxhost_fps_decoupled(void) __attribute__((weak));
+     { int lim = &nxhost_fps_limit_get ? nxhost_fps_limit_get() : 0; if (lim > 0 && period < 1.0 / lim) period = 1.0 / lim; }
++    // DM_VK_FG_REFRESH_CAP=0: no cap (a driver whose display timing reports a refresh the panel does not run at)
++    uint64_t rns = VKA_ENV("DM_VK_FG_REFRESH_CAP", 1) ? vka_refresh_ns() : 0;
++    target = vka_fg_target(target, rns);
+     // The window's frame rate: a shorter output period at once, a longer one only after it held for 2 s. DKB switches its own present interval between 1 and 2 (60 and
+     // 30 fps) many times a minute, and each switch would change the panel's mode (120 <-> 60 Hz); the generated frames are paced by hold, not by the panel's rate
+     double want = target > 0 ? 1.0 / target : period / (mult < 2 ? 2 : mult > 4 ? 4 : mult), tnow = mono_s();
+@@ -271,7 +344,7 @@ int vka_fg_frame(uint64_t serial, const int *crop, double period, uint64_t fence
      VkFormatProperties fp = {0}; vk.vkGetPhysicalDeviceFormatProperties(V.pd, im->f.vk, &fp);
      if (!im->inited || im->aspect != VK_IMAGE_ASPECT_COLOR_BIT || im->f.kind || im->samples != 1 || !(fp.optimalTilingFeatures & VK_FORMAT_FEATURE_BLIT_SRC_BIT) || cw <= 0 || ch <= 0) {
          VRED_ONCE("frame generation: window texture serial %llu (format %#x) cannot be copied into the chain: not generating", (unsigned long long)im->serial, im->d.format);
@@ -1180,7 +1218,7 @@ index faf8499..c641e1b 100644
      }
      // A window texture over an image of another format: copied bit for bit (both 32-bit formats, one sample) into the RGBA8 input (lsfg_chain.c LSFG_FORMAT), so the chain reads it in its own format.
      // Any other format has no such copy into the input: no frame generated
-@@ -279,13 +349,16 @@ int vka_fg_frame(uint64_t serial, const int *crop, double period, uint64_t fence
+@@ -279,18 +352,19 @@ int vka_fg_frame(uint64_t serial, const int *crop, double period, uint64_t fence
      if (wv && (wv != VK_FORMAT_R8G8B8A8_UNORM || !(fp.optimalTilingFeatures & VK_FORMAT_FEATURE_TRANSFER_SRC_BIT) || !(im->usage & VK_IMAGE_USAGE_TRANSFER_SRC_BIT))) {
          VRED_ONCE("frame generation: window texture serial %llu (NVN format %#x, VkFormat %d) shares an image of VkFormat %d (owner serial %llu) and cannot be copied into the chain in its own format: not generating",
                    (unsigned long long)serial, format, wv, im->f.vk, (unsigned long long)im->serial);
@@ -1199,7 +1237,12 @@ index faf8499..c641e1b 100644
      }
      F.pacer.decoupled = &nxhost_fps_decoupled && nxhost_fps_decoupled();   // the game's speed follows its measured rate (hle_fpslock.c sead_rate), not only held by the limiter
      F.pacer.min_base = (float)VKA_ENV("DM_LSFG_MIN_FPS", 30);   // its floor (live)
-@@ -309,9 +382,20 @@ int vka_fg_frame(uint64_t serial, const int *crop, double period, uint64_t fence
+-    // DM_VK_FG_REFRESH_CAP=0: no cap (a driver whose display timing reports a refresh the panel does not run at)
+-    uint64_t rns = VKA_ENV("DM_VK_FG_REFRESH_CAP", 1) ? vka_refresh_ns() : 0;
+     uint64_t count = F.count;
+     // PEANUTS(upstream-candidate): break FIFO/display_timing slowdown feedback loop in vka_fg_pace_step
+     vka_fg_pace_out po = vka_fg_pace_step(&F.pacer, &F.count, &F.warm_streak, LSFG_MAX_GENERATIONS, mult, target, period, rns, mono_s(), F.prev_ng, acq_s, game_wait_s);
+@@ -309,9 +383,20 @@ int vka_fg_frame(uint64_t serial, const int *crop, double period, uint64_t fence
          if (!F.pool) { VkCommandPoolCreateInfo pi = {VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO, .flags = VK_COMMAND_POOL_CREATE_RESET_COMMAND_BUFFER_BIT, .queueFamilyIndex = V.qf}; vk.vkCreateCommandPool(V.dev, &pi, NULL, &F.pool); }
          VkCommandBufferAllocateInfo ai = {VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO, .commandPool = F.pool, .level = VK_COMMAND_BUFFER_LEVEL_PRIMARY, .commandBufferCount = 1};
          VkFenceCreateInfo fi = {VK_STRUCTURE_TYPE_FENCE_CREATE_INFO, .flags = VK_FENCE_CREATE_SIGNALED_BIT};
@@ -1222,7 +1265,7 @@ index faf8499..c641e1b 100644
      if (F.fr[k].held) { vka_tex_drop(F.fr[k].held); F.fr[k].held = NULL; }
      vk.vkResetFences(V.dev, 1, &F.fr[k].fence);
      VkCommandBuffer cb = F.fr[k].cb; vk.vkResetCommandBuffer(cb, 0);
-@@ -335,7 +419,13 @@ int vka_fg_frame(uint64_t serial, const int *crop, double period, uint64_t fence
+@@ -335,7 +420,13 @@ int vka_fg_frame(uint64_t serial, const int *crop, double period, uint64_t fence
                         .commandBufferCount = 1, .pCommandBuffers = &cb};
      pthread_mutex_lock(&V.qmu); VkResult r = vk.vkQueueSubmit(V.q, 1, &si, F.fr[k].fence); pthread_mutex_unlock(&V.qmu);
      F.fr[k].held = im;   // the window texture stays alive until this submission is done
@@ -1237,7 +1280,7 @@ index faf8499..c641e1b 100644
      { static int last, left; int d = VKA_ENV("DM_LSFG_DUMP", 0);   // (see fg_dump)
        if (d != last) { last = d; left = d > 0 ? d : 0; }
        if (left > 0 && ng) { left--; fg_dump(k, count, ng); } }
-@@ -352,6 +442,17 @@ int vka_fg_frame(uint64_t serial, const int *crop, double period, uint64_t fence
+@@ -352,6 +443,17 @@ int vka_fg_frame(uint64_t serial, const int *crop, double period, uint64_t fence
          static int logged; if (st2 == 1 && !logged) { logged = 1; VLOG("frame generation: first %zu generated frame(s), game frame interval %.1f ms", ng, interval * 1e3); }
      }
      was_capped = st2 == 2 && capped;
@@ -1256,7 +1299,7 @@ index faf8499..c641e1b 100644
      return (int)ng;
  }
 diff --git a/dm/gfx/vk_android/vka_present.c b/dm/gfx/vk_android/vka_present.c
-index ddc8ea6..ea91339 100644
+index ddc8ea61cce1fdaa01d8024a5442bfc724cbd675..ea91339c1263cc51ce7f738198048919b6e67e24 100644
 --- a/dm/gfx/vk_android/vka_present.c
 +++ b/dm/gfx/vk_android/vka_present.c
 @@ -750,11 +750,19 @@ static vkpanel g_panel; static vkgrid g_grid;
@@ -1319,8 +1362,38 @@ index ddc8ea6..ea91339 100644
          it.hold = ng ? hold : game_period;
          int shown = present_one(&it);
          prev_acq_ns = g_fg_acq_ns; prev_gpu_ns = g_fg_gpu_ns;   // PEANUTS(upstream-candidate)
+diff --git a/dm/host/tests/t_android_fgpace.c b/dm/host/tests/t_android_fgpace.c
+index 96594418edd33750c0e35a39eca2c78c559d5420..2f2e8f9f5afe9cbed8d14a4202fb7e8e597310fe 100644
+--- a/dm/host/tests/t_android_fgpace.c
++++ b/dm/host/tests/t_android_fgpace.c
+@@ -147,6 +147,25 @@ int main(void) {
+               "target 120 recovery: ng=%zu hold=%.4f dt=%.4f sm=%.4f", s.last.ng, s.last.hold, s.last_dt, s.pacer.smoothed_interval);
+     }
+ 
++    // 33 game fps on a 60 Hz display needs fractional generation to reach the capped target.
++    {
++        const double period = 1.0 / 33.0;
++        const uint64_t refresh_ns = 16666667;
++        int target = vka_fg_target(120, refresh_ns);
++        CHECK(target == 60 && vka_fg_target(0, refresh_ns) == 0 && vka_fg_target(120, 0) == 120,
++              "display refresh should cap only an explicit target");
++        lsfg_pacer p = {0};
++        uint64_t count = 0;
++        uint32_t warm = 0;
++        size_t generated = 0;
++        for (int i = 0; i < 330; i++) {
++            vka_fg_pace_out out = vka_fg_pace_step(&p, &count, &warm, 3, 2, target, period, refresh_ns,
++                                                   1.0 + i * period, 0, 0, period);
++            if (i >= 297) generated += out.ng;
++        }
++        CHECK(generated == 27, "33 game fps targeting 60 Hz: generated %zu expected 27", generated);
++    }
++
+     // 6. Severe slowdown (15 fps -> 60 fps) on 120 Hz, x2: must not get stuck in burst filter or at 15 fps
+     {
+         sim_t s; sim_init(&s, 3, 0);
 diff --git a/dm/third_party/README.md b/dm/third_party/README.md
-index 6fadc8b..7d12383 100644
+index 6fadc8b78ca9fa5e3554cde31211a310dca5af2a..7d123832719df27eddbc2519a9198f9e9aff722c 100644
 --- a/dm/third_party/README.md
 +++ b/dm/third_party/README.md
 @@ -4,6 +4,7 @@ This is code written by others, shipped with the repository so there is nothing
@@ -1333,7 +1406,7 @@ index 6fadc8b..7d12383 100644
  | `flip/` | NVIDIA FLIP, an image difference metric that models human viewing. `FLIP.h` plus the source of the command-line tool in `tool/` | Not recorded in the directory | Verification: the image quality measurements in `dm/verify/gfxq/`; build `flip` first with `make -C dm/third_party/flip` | `flip/LICENSE` (BSD 3-Clause) |
 diff --git a/dm/third_party/dxbc/LICENSE.md b/dm/third_party/dxbc/LICENSE.md
 new file mode 100644
-index 0000000..35d56c0
+index 0000000000000000000000000000000000000000..35d56c0baa980b10aa25e494a3c944a1e8dd04b7
 --- /dev/null
 +++ b/dm/third_party/dxbc/LICENSE.md
 @@ -0,0 +1,24 @@
@@ -1363,7 +1436,7 @@ index 0000000..35d56c0
 +– This notice may not be removed or altered from any source distribution.
 diff --git a/dm/third_party/dxbc/include/dxbc/dxbc_analysis.h b/dm/third_party/dxbc/include/dxbc/dxbc_analysis.h
 new file mode 100644
-index 0000000..6c8b032
+index 0000000000000000000000000000000000000000..6c8b0325bacc2d98fe6048e4c567f40260629443
 --- /dev/null
 +++ b/dm/third_party/dxbc/include/dxbc/dxbc_analysis.h
 @@ -0,0 +1,110 @@
@@ -1479,7 +1552,7 @@ index 0000000..6c8b032
 +}
 diff --git a/dm/third_party/dxbc/include/dxbc/dxbc_chunk_isgn.h b/dm/third_party/dxbc/include/dxbc/dxbc_chunk_isgn.h
 new file mode 100644
-index 0000000..9b4b791
+index 0000000000000000000000000000000000000000..9b4b79186d9b41df238097b4e8929bbebec5642c
 --- /dev/null
 +++ b/dm/third_party/dxbc/include/dxbc/dxbc_chunk_isgn.h
 @@ -0,0 +1,68 @@
@@ -1553,7 +1626,7 @@ index 0000000..9b4b791
 +}
 diff --git a/dm/third_party/dxbc/include/dxbc/dxbc_chunk_shex.h b/dm/third_party/dxbc/include/dxbc/dxbc_chunk_shex.h
 new file mode 100644
-index 0000000..8deecc8
+index 0000000000000000000000000000000000000000..8deecc8675b3f7d4cc51100ad4827a02cfecdd74
 --- /dev/null
 +++ b/dm/third_party/dxbc/include/dxbc/dxbc_chunk_shex.h
 @@ -0,0 +1,39 @@
@@ -1598,7 +1671,7 @@ index 0000000..8deecc8
 +}
 diff --git a/dm/third_party/dxbc/include/dxbc/dxbc_common.h b/dm/third_party/dxbc/include/dxbc/dxbc_common.h
 new file mode 100644
-index 0000000..d9d4207
+index 0000000000000000000000000000000000000000..d9d4207673b88a03d3c89ad654c0a4783a32807b
 --- /dev/null
 +++ b/dm/third_party/dxbc/include/dxbc/dxbc_common.h
 @@ -0,0 +1,72 @@
@@ -1676,7 +1749,7 @@ index 0000000..d9d4207
 +}
 diff --git a/dm/third_party/dxbc/include/dxbc/dxbc_compiler.h b/dm/third_party/dxbc/include/dxbc/dxbc_compiler.h
 new file mode 100644
-index 0000000..f63d1e1
+index 0000000000000000000000000000000000000000..f63d1e11a13f4c939a7a2682ae9fdfb5f1b636dd
 --- /dev/null
 +++ b/dm/third_party/dxbc/include/dxbc/dxbc_compiler.h
 @@ -0,0 +1,1292 @@
@@ -2974,7 +3047,7 @@ index 0000000..f63d1e1
 +}
 diff --git a/dm/third_party/dxbc/include/dxbc/dxbc_decoder.h b/dm/third_party/dxbc/include/dxbc/dxbc_decoder.h
 new file mode 100644
-index 0000000..7718371
+index 0000000000000000000000000000000000000000..771837152e9c8b54c716820f85e912bc8f7db60a
 --- /dev/null
 +++ b/dm/third_party/dxbc/include/dxbc/dxbc_decoder.h
 @@ -0,0 +1,509 @@
@@ -3489,7 +3562,7 @@ index 0000000..7718371
 +}
 diff --git a/dm/third_party/dxbc/include/dxbc/dxbc_defs.h b/dm/third_party/dxbc/include/dxbc/dxbc_defs.h
 new file mode 100644
-index 0000000..8782481
+index 0000000000000000000000000000000000000000..8782481affaee1ae182ae92cc3c2716066e37d57
 --- /dev/null
 +++ b/dm/third_party/dxbc/include/dxbc/dxbc_defs.h
 @@ -0,0 +1,104 @@
@@ -3600,7 +3673,7 @@ index 0000000..8782481
 \ No newline at end of file
 diff --git a/dm/third_party/dxbc/include/dxbc/dxbc_enums.h b/dm/third_party/dxbc/include/dxbc/dxbc_enums.h
 new file mode 100644
-index 0000000..f6d29a5
+index 0000000000000000000000000000000000000000..f6d29a5b87171696618146a7776951f1eab9a134
 --- /dev/null
 +++ b/dm/third_party/dxbc/include/dxbc/dxbc_enums.h
 @@ -0,0 +1,654 @@
@@ -4261,7 +4334,7 @@ index 0000000..f6d29a5
 \ No newline at end of file
 diff --git a/dm/third_party/dxbc/include/dxbc/dxbc_header.h b/dm/third_party/dxbc/include/dxbc/dxbc_header.h
 new file mode 100644
-index 0000000..8eca0d4
+index 0000000000000000000000000000000000000000..8eca0d499c154e7f05ef56e4956e1a7192315e55
 --- /dev/null
 +++ b/dm/third_party/dxbc/include/dxbc/dxbc_header.h
 @@ -0,0 +1,48 @@
@@ -4316,7 +4389,7 @@ index 0000000..8eca0d4
 \ No newline at end of file
 diff --git a/dm/third_party/dxbc/include/dxbc/dxbc_include.h b/dm/third_party/dxbc/include/dxbc/dxbc_include.h
 new file mode 100644
-index 0000000..b331622
+index 0000000000000000000000000000000000000000..b33162227e4dddb50da6955b8102e76776569e36
 --- /dev/null
 +++ b/dm/third_party/dxbc/include/dxbc/dxbc_include.h
 @@ -0,0 +1,20 @@
@@ -4342,7 +4415,7 @@ index 0000000..b331622
 +#include "util_small_vector.h"
 diff --git a/dm/third_party/dxbc/include/dxbc/dxbc_modinfo.h b/dm/third_party/dxbc/include/dxbc/dxbc_modinfo.h
 new file mode 100644
-index 0000000..13e733d
+index 0000000000000000000000000000000000000000..13e733dde2b9e4b10c029c480f1b55e6fb046850
 --- /dev/null
 +++ b/dm/third_party/dxbc/include/dxbc/dxbc_modinfo.h
 @@ -0,0 +1,59 @@
@@ -4408,7 +4481,7 @@ index 0000000..13e733d
 \ No newline at end of file
 diff --git a/dm/third_party/dxbc/include/dxbc/dxbc_module.h b/dm/third_party/dxbc/include/dxbc/dxbc_module.h
 new file mode 100644
-index 0000000..3ef75cf
+index 0000000000000000000000000000000000000000..3ef75cfe1763c5fa1224633405f707da1fb1a828
 --- /dev/null
 +++ b/dm/third_party/dxbc/include/dxbc/dxbc_module.h
 @@ -0,0 +1,137 @@
@@ -4551,7 +4624,7 @@ index 0000000..3ef75cf
 +}
 diff --git a/dm/third_party/dxbc/include/dxbc/dxbc_names.h b/dm/third_party/dxbc/include/dxbc/dxbc_names.h
 new file mode 100644
-index 0000000..52235ae
+index 0000000000000000000000000000000000000000..52235ae5932c33b4720fd3178a5d1f9854739d50
 --- /dev/null
 +++ b/dm/third_party/dxbc/include/dxbc/dxbc_names.h
 @@ -0,0 +1,26 @@
@@ -4583,7 +4656,7 @@ index 0000000..52235ae
 +} // namespace dxvk
 diff --git a/dm/third_party/dxbc/include/dxbc/dxbc_options.h b/dm/third_party/dxbc/include/dxbc/dxbc_options.h
 new file mode 100644
-index 0000000..0fe46a7
+index 0000000000000000000000000000000000000000..0fe46a767a12813061a24a6b8463346c166c4ae1
 --- /dev/null
 +++ b/dm/third_party/dxbc/include/dxbc/dxbc_options.h
 @@ -0,0 +1,74 @@
@@ -4663,7 +4736,7 @@ index 0000000..0fe46a7
 +}
 diff --git a/dm/third_party/dxbc/include/dxbc/dxbc_reader.h b/dm/third_party/dxbc/include/dxbc/dxbc_reader.h
 new file mode 100644
-index 0000000..a160001
+index 0000000000000000000000000000000000000000..a16000179bf65f00a80cc5e429bba8ff6dd48ad5
 --- /dev/null
 +++ b/dm/third_party/dxbc/include/dxbc/dxbc_reader.h
 @@ -0,0 +1,78 @@
@@ -4748,7 +4821,7 @@ index 0000000..a160001
 \ No newline at end of file
 diff --git a/dm/third_party/dxbc/include/dxbc/dxbc_tag.h b/dm/third_party/dxbc/include/dxbc/dxbc_tag.h
 new file mode 100644
-index 0000000..2ba1750
+index 0000000000000000000000000000000000000000..2ba17509c5179be0aa036e4e1b327be9ac51b654
 --- /dev/null
 +++ b/dm/third_party/dxbc/include/dxbc/dxbc_tag.h
 @@ -0,0 +1,47 @@
@@ -4802,7 +4875,7 @@ index 0000000..2ba1750
 \ No newline at end of file
 diff --git a/dm/third_party/dxbc/include/dxbc/dxbc_util.h b/dm/third_party/dxbc/include/dxbc/dxbc_util.h
 new file mode 100644
-index 0000000..7d98af6
+index 0000000000000000000000000000000000000000..7d98af6ee38ec9791158bc74acf146eab7969a5e
 --- /dev/null
 +++ b/dm/third_party/dxbc/include/dxbc/dxbc_util.h
 @@ -0,0 +1,164 @@
@@ -4972,7 +5045,7 @@ index 0000000..7d98af6
 +}
 diff --git a/dm/third_party/dxbc/include/dxvk/dxvk_hash.h b/dm/third_party/dxbc/include/dxvk/dxvk_hash.h
 new file mode 100644
-index 0000000..120e268
+index 0000000000000000000000000000000000000000..120e268cb237fc9080dd33c9a57636f47b5f962a
 --- /dev/null
 +++ b/dm/third_party/dxbc/include/dxvk/dxvk_hash.h
 @@ -0,0 +1,41 @@
@@ -5019,7 +5092,7 @@ index 0000000..120e268
 +}
 diff --git a/dm/third_party/dxbc/include/dxvk/dxvk_limits.h b/dm/third_party/dxbc/include/dxvk/dxvk_limits.h
 new file mode 100644
-index 0000000..4903c32
+index 0000000000000000000000000000000000000000..4903c32cef9ba1c01c3793e3e86aa15f72fbb13f
 --- /dev/null
 +++ b/dm/third_party/dxbc/include/dxvk/dxvk_limits.h
 @@ -0,0 +1,23 @@
@@ -5048,7 +5121,7 @@ index 0000000..4903c32
 +}
 diff --git a/dm/third_party/dxbc/include/dxvk/dxvk_pipelayout.h b/dm/third_party/dxbc/include/dxvk/dxvk_pipelayout.h
 new file mode 100644
-index 0000000..9873719
+index 0000000000000000000000000000000000000000..9873719c70f760c090ca2b27072d5ce64adc5213
 --- /dev/null
 +++ b/dm/third_party/dxbc/include/dxvk/dxvk_pipelayout.h
 @@ -0,0 +1,107 @@
@@ -5161,7 +5234,7 @@ index 0000000..9873719
 +}
 diff --git a/dm/third_party/dxbc/include/spirv/spirv_code_buffer.h b/dm/third_party/dxbc/include/spirv/spirv_code_buffer.h
 new file mode 100644
-index 0000000..4e33d6d
+index 0000000000000000000000000000000000000000..4e33d6dcb046efcf39a2b7feabdba632d8c0314c
 --- /dev/null
 +++ b/dm/third_party/dxbc/include/spirv/spirv_code_buffer.h
 @@ -0,0 +1,236 @@
@@ -5403,7 +5476,7 @@ index 0000000..4e33d6d
 +}
 diff --git a/dm/third_party/dxbc/include/spirv/spirv_include.h b/dm/third_party/dxbc/include/spirv/spirv_include.h
 new file mode 100644
-index 0000000..36651dc
+index 0000000000000000000000000000000000000000..36651dcb172c4106934d9c89aab9e6798b3fdffd
 --- /dev/null
 +++ b/dm/third_party/dxbc/include/spirv/spirv_include.h
 @@ -0,0 +1,15 @@
@@ -5424,7 +5497,7 @@ index 0000000..36651dc
 +#include "rc/util_rc_ptr.h"
 diff --git a/dm/third_party/dxbc/include/spirv/spirv_instruction.h b/dm/third_party/dxbc/include/spirv/spirv_instruction.h
 new file mode 100644
-index 0000000..1f93141
+index 0000000000000000000000000000000000000000..1f93141578759777ae97279b41aeb3aaa384183f
 --- /dev/null
 +++ b/dm/third_party/dxbc/include/spirv/spirv_instruction.h
 @@ -0,0 +1,158 @@
@@ -5589,7 +5662,7 @@ index 0000000..1f93141
 \ No newline at end of file
 diff --git a/dm/third_party/dxbc/include/spirv/spirv_module.h b/dm/third_party/dxbc/include/spirv/spirv_module.h
 new file mode 100644
-index 0000000..02b7b7c
+index 0000000000000000000000000000000000000000..02b7b7cf773df61018a1bed86dddd2ff33d3a384
 --- /dev/null
 +++ b/dm/third_party/dxbc/include/spirv/spirv_module.h
 @@ -0,0 +1,1350 @@
@@ -6945,7 +7018,7 @@ index 0000000..02b7b7c
 +}
 diff --git a/dm/third_party/dxbc/include/spirv/thirdparty/GLSL.std.450.h b/dm/third_party/dxbc/include/spirv/thirdparty/GLSL.std.450.h
 new file mode 100644
-index 0000000..0594f90
+index 0000000000000000000000000000000000000000..0594f907a145aa238668db22e825eb4ef4e7f4bd
 --- /dev/null
 +++ b/dm/third_party/dxbc/include/spirv/thirdparty/GLSL.std.450.h
 @@ -0,0 +1,131 @@
@@ -7082,7 +7155,7 @@ index 0000000..0594f90
 +#endif  // #ifndef GLSLstd450_H
 diff --git a/dm/third_party/dxbc/include/spirv/thirdparty/spirv.hpp b/dm/third_party/dxbc/include/spirv/thirdparty/spirv.hpp
 new file mode 100644
-index 0000000..f439e47
+index 0000000000000000000000000000000000000000..f439e472f1cf4c4d7a68d6d1468488f3bba8d5e5
 --- /dev/null
 +++ b/dm/third_party/dxbc/include/spirv/thirdparty/spirv.hpp
 @@ -0,0 +1,5214 @@
@@ -12302,7 +12375,7 @@ index 0000000..f439e47
 +#endif  // #ifndef spirv_HPP
 diff --git a/dm/third_party/dxbc/include/util/log/log.h b/dm/third_party/dxbc/include/util/log/log.h
 new file mode 100644
-index 0000000..b12428c
+index 0000000000000000000000000000000000000000..b12428c08ccf28c9ab98584a0709c5907da2d1a5
 --- /dev/null
 +++ b/dm/third_party/dxbc/include/util/log/log.h
 @@ -0,0 +1,44 @@
@@ -12352,7 +12425,7 @@ index 0000000..b12428c
 +}
 diff --git a/dm/third_party/dxbc/include/util/log/log_debug.h b/dm/third_party/dxbc/include/util/log/log_debug.h
 new file mode 100644
-index 0000000..34c6110
+index 0000000000000000000000000000000000000000..34c61106cfc669a8df7ec8a41216cc59ebea0afd
 --- /dev/null
 +++ b/dm/third_party/dxbc/include/util/log/log_debug.h
 @@ -0,0 +1,49 @@
@@ -12407,7 +12480,7 @@ index 0000000..34c6110
 +}
 diff --git a/dm/third_party/dxbc/include/util/rc/util_rc.h b/dm/third_party/dxbc/include/util/rc/util_rc.h
 new file mode 100644
-index 0000000..b92cf00
+index 0000000000000000000000000000000000000000..b92cf00b49c4625b1c682fbc0c9a85503a5e2200
 --- /dev/null
 +++ b/dm/third_party/dxbc/include/util/rc/util_rc.h
 @@ -0,0 +1,38 @@
@@ -12452,7 +12525,7 @@ index 0000000..b92cf00
 \ No newline at end of file
 diff --git a/dm/third_party/dxbc/include/util/rc/util_rc_ptr.h b/dm/third_party/dxbc/include/util/rc/util_rc_ptr.h
 new file mode 100644
-index 0000000..ac46575
+index 0000000000000000000000000000000000000000..ac465758cc28254393af3879c1bd908f54e11fc5
 --- /dev/null
 +++ b/dm/third_party/dxbc/include/util/rc/util_rc_ptr.h
 @@ -0,0 +1,189 @@
@@ -12647,7 +12720,7 @@ index 0000000..ac46575
 +}
 diff --git a/dm/third_party/dxbc/include/util/util_bit.h b/dm/third_party/dxbc/include/util/util_bit.h
 new file mode 100644
-index 0000000..2a53025
+index 0000000000000000000000000000000000000000..2a530258186203e4751cf03db6bca512c4540404
 --- /dev/null
 +++ b/dm/third_party/dxbc/include/util/util_bit.h
 @@ -0,0 +1,719 @@
@@ -13372,7 +13445,7 @@ index 0000000..2a53025
 +}
 diff --git a/dm/third_party/dxbc/include/util/util_enum.h b/dm/third_party/dxbc/include/util/util_enum.h
 new file mode 100644
-index 0000000..85b9b21
+index 0000000000000000000000000000000000000000..85b9b21b9f9f93a76158799408c909a399a84d8b
 --- /dev/null
 +++ b/dm/third_party/dxbc/include/util/util_enum.h
 @@ -0,0 +1,7 @@
@@ -13385,7 +13458,7 @@ index 0000000..85b9b21
 +  default: return os << static_cast<int32_t>(e)
 diff --git a/dm/third_party/dxbc/include/util/util_error.h b/dm/third_party/dxbc/include/util/util_error.h
 new file mode 100644
-index 0000000..2cfd45f
+index 0000000000000000000000000000000000000000..2cfd45ffd0c98dcae019e4e59c6db921c3e8d7a6
 --- /dev/null
 +++ b/dm/third_party/dxbc/include/util/util_error.h
 @@ -0,0 +1,31 @@
@@ -13423,7 +13496,7 @@ index 0000000..2cfd45f
 \ No newline at end of file
 diff --git a/dm/third_party/dxbc/include/util/util_flags.h b/dm/third_party/dxbc/include/util/util_flags.h
 new file mode 100644
-index 0000000..f67b4a2
+index 0000000000000000000000000000000000000000..f67b4a2efac58cfbea745ef757cd3daeed913af1
 --- /dev/null
 +++ b/dm/third_party/dxbc/include/util/util_flags.h
 @@ -0,0 +1,110 @@
@@ -13540,7 +13613,7 @@ index 0000000..f67b4a2
 \ No newline at end of file
 diff --git a/dm/third_party/dxbc/include/util/util_likely.h b/dm/third_party/dxbc/include/util/util_likely.h
 new file mode 100644
-index 0000000..84795ba
+index 0000000000000000000000000000000000000000..84795ba7cab1869b6a4e9aec9df39c4e9f9aaa14
 --- /dev/null
 +++ b/dm/third_party/dxbc/include/util/util_likely.h
 @@ -0,0 +1,11 @@
@@ -13557,7 +13630,7 @@ index 0000000..84795ba
 +#endif
 diff --git a/dm/third_party/dxbc/include/util/util_math.h b/dm/third_party/dxbc/include/util/util_math.h
 new file mode 100644
-index 0000000..9276d93
+index 0000000000000000000000000000000000000000..9276d9337c0c0573bfeeddc040238335f6ed4ca2
 --- /dev/null
 +++ b/dm/third_party/dxbc/include/util/util_math.h
 @@ -0,0 +1,40 @@
@@ -13603,7 +13676,7 @@ index 0000000..9276d93
 +}
 diff --git a/dm/third_party/dxbc/include/util/util_small_vector.h b/dm/third_party/dxbc/include/util/util_small_vector.h
 new file mode 100644
-index 0000000..861c9e0
+index 0000000000000000000000000000000000000000..861c9e0e02d2b1efa636664cdf2df8c3312ddb81
 --- /dev/null
 +++ b/dm/third_party/dxbc/include/util/util_small_vector.h
 @@ -0,0 +1,214 @@
@@ -13823,7 +13896,7 @@ index 0000000..861c9e0
 +}
 diff --git a/dm/third_party/dxbc/include/util/util_string.h b/dm/third_party/dxbc/include/util/util_string.h
 new file mode 100644
-index 0000000..5fe00fb
+index 0000000000000000000000000000000000000000..5fe00fbf5323ce739d99ca721ea4bab0d1c30268
 --- /dev/null
 +++ b/dm/third_party/dxbc/include/util/util_string.h
 @@ -0,0 +1,240 @@
@@ -14069,7 +14142,7 @@ index 0000000..5fe00fb
 +}
 diff --git a/dm/third_party/dxbc/src/dxbc/dxbc_analysis.cpp b/dm/third_party/dxbc/src/dxbc/dxbc_analysis.cpp
 new file mode 100644
-index 0000000..6064e9e
+index 0000000000000000000000000000000000000000..6064e9ee5dade2234ae6d370cf0588662858f225
 --- /dev/null
 +++ b/dm/third_party/dxbc/src/dxbc/dxbc_analysis.cpp
 @@ -0,0 +1,254 @@
@@ -14329,7 +14402,7 @@ index 0000000..6064e9e
 +}
 diff --git a/dm/third_party/dxbc/src/dxbc/dxbc_chunk_isgn.cpp b/dm/third_party/dxbc/src/dxbc/dxbc_chunk_isgn.cpp
 new file mode 100644
-index 0000000..80e540f
+index 0000000000000000000000000000000000000000..80e540f2342932e26b3cc01483458e80ff8fbb8f
 --- /dev/null
 +++ b/dm/third_party/dxbc/src/dxbc/dxbc_chunk_isgn.cpp
 @@ -0,0 +1,112 @@
@@ -14447,7 +14520,7 @@ index 0000000..80e540f
 +}
 diff --git a/dm/third_party/dxbc/src/dxbc/dxbc_chunk_shex.cpp b/dm/third_party/dxbc/src/dxbc/dxbc_chunk_shex.cpp
 new file mode 100644
-index 0000000..552329b
+index 0000000000000000000000000000000000000000..552329b882b6c46745e735ccad55cc6b77ec4aaf
 --- /dev/null
 +++ b/dm/third_party/dxbc/src/dxbc/dxbc_chunk_shex.cpp
 @@ -0,0 +1,24 @@
@@ -14477,7 +14550,7 @@ index 0000000..552329b
 +}
 diff --git a/dm/third_party/dxbc/src/dxbc/dxbc_common.cpp b/dm/third_party/dxbc/src/dxbc/dxbc_common.cpp
 new file mode 100644
-index 0000000..db3d715
+index 0000000000000000000000000000000000000000..db3d715291ed98c5f6a433087b9fcb73deccdd5f
 --- /dev/null
 +++ b/dm/third_party/dxbc/src/dxbc/dxbc_common.cpp
 @@ -0,0 +1,30 @@
@@ -14513,7 +14586,7 @@ index 0000000..db3d715
 +}
 diff --git a/dm/third_party/dxbc/src/dxbc/dxbc_compiler.cpp b/dm/third_party/dxbc/src/dxbc/dxbc_compiler.cpp
 new file mode 100644
-index 0000000..0b6286f
+index 0000000000000000000000000000000000000000..0b6286fe5d1567f0d13ae7e047493cefbad06e9a
 --- /dev/null
 +++ b/dm/third_party/dxbc/src/dxbc/dxbc_compiler.cpp
 @@ -0,0 +1,8242 @@
@@ -22761,7 +22834,7 @@ index 0000000..0b6286f
 +}
 diff --git a/dm/third_party/dxbc/src/dxbc/dxbc_decoder.cpp b/dm/third_party/dxbc/src/dxbc/dxbc_decoder.cpp
 new file mode 100644
-index 0000000..0de7dda
+index 0000000000000000000000000000000000000000..0de7ddad17a936d4931caf57b13e1a4165b97748
 --- /dev/null
 +++ b/dm/third_party/dxbc/src/dxbc/dxbc_decoder.cpp
 @@ -0,0 +1,360 @@
@@ -23128,7 +23201,7 @@ index 0000000..0de7dda
 \ No newline at end of file
 diff --git a/dm/third_party/dxbc/src/dxbc/dxbc_defs.cpp b/dm/third_party/dxbc/src/dxbc/dxbc_defs.cpp
 new file mode 100644
-index 0000000..0d193ad
+index 0000000000000000000000000000000000000000..0d193ada9752268a14390884cec04dbf6cec59d2
 --- /dev/null
 +++ b/dm/third_party/dxbc/src/dxbc/dxbc_defs.cpp
 @@ -0,0 +1,1255 @@
@@ -24390,7 +24463,7 @@ index 0000000..0d193ad
 \ No newline at end of file
 diff --git a/dm/third_party/dxbc/src/dxbc/dxbc_header.cpp b/dm/third_party/dxbc/src/dxbc/dxbc_header.cpp
 new file mode 100644
-index 0000000..9b5f698
+index 0000000000000000000000000000000000000000..9b5f6989572a253cdc1396359a4fc8343d8b8c6d
 --- /dev/null
 +++ b/dm/third_party/dxbc/src/dxbc/dxbc_header.cpp
 @@ -0,0 +1,30 @@
@@ -24427,7 +24500,7 @@ index 0000000..9b5f698
 \ No newline at end of file
 diff --git a/dm/third_party/dxbc/src/dxbc/dxbc_module.cpp b/dm/third_party/dxbc/src/dxbc/dxbc_module.cpp
 new file mode 100644
-index 0000000..573d503
+index 0000000000000000000000000000000000000000..573d503b0493a43c35b1289881edee1f21295d23
 --- /dev/null
 +++ b/dm/third_party/dxbc/src/dxbc/dxbc_module.cpp
 @@ -0,0 +1,120 @@
@@ -24553,7 +24626,7 @@ index 0000000..573d503
 +}
 diff --git a/dm/third_party/dxbc/src/dxbc/dxbc_names.cpp b/dm/third_party/dxbc/src/dxbc/dxbc_names.cpp
 new file mode 100644
-index 0000000..c6a00ec
+index 0000000000000000000000000000000000000000..c6a00eccca0180c53d942b6b042f816b6f7772dc
 --- /dev/null
 +++ b/dm/third_party/dxbc/src/dxbc/dxbc_names.cpp
 @@ -0,0 +1,445 @@
@@ -25004,7 +25077,7 @@ index 0000000..c6a00ec
 +} //namespace dxvk
 diff --git a/dm/third_party/dxbc/src/dxbc/dxbc_reader.cpp b/dm/third_party/dxbc/src/dxbc/dxbc_reader.cpp
 new file mode 100644
-index 0000000..9b9a340
+index 0000000000000000000000000000000000000000..9b9a340a38794a15db1cc47f9a46b9fa9a69138e
 --- /dev/null
 +++ b/dm/third_party/dxbc/src/dxbc/dxbc_reader.cpp
 @@ -0,0 +1,58 @@
@@ -25069,7 +25142,7 @@ index 0000000..9b9a340
 \ No newline at end of file
 diff --git a/dm/third_party/dxbc/src/dxbc/dxbc_util.cpp b/dm/third_party/dxbc/src/dxbc/dxbc_util.cpp
 new file mode 100644
-index 0000000..3d885fc
+index 0000000000000000000000000000000000000000..3d885fc9c54b935e8b039fa2f5de0a9df98e1ce9
 --- /dev/null
 +++ b/dm/third_party/dxbc/src/dxbc/dxbc_util.cpp
 @@ -0,0 +1,26 @@
@@ -25102,7 +25175,7 @@ index 0000000..3d885fc
 \ No newline at end of file
 diff --git a/dm/third_party/dxbc/src/spirv/spirv_code_buffer.cpp b/dm/third_party/dxbc/src/spirv/spirv_code_buffer.cpp
 new file mode 100644
-index 0000000..f8166df
+index 0000000000000000000000000000000000000000..f8166df51c8bb904ac7debbafe7fa3e7be6ef7fa
 --- /dev/null
 +++ b/dm/third_party/dxbc/src/spirv/spirv_code_buffer.cpp
 @@ -0,0 +1,166 @@
@@ -25275,7 +25348,7 @@ index 0000000..f8166df
 \ No newline at end of file
 diff --git a/dm/third_party/dxbc/src/spirv/spirv_module.cpp b/dm/third_party/dxbc/src/spirv/spirv_module.cpp
 new file mode 100644
-index 0000000..aad1b39
+index 0000000000000000000000000000000000000000..aad1b39ec3f52c6172b1d262cec077e6514e26b9
 --- /dev/null
 +++ b/dm/third_party/dxbc/src/spirv/spirv_module.cpp
 @@ -0,0 +1,4085 @@
@@ -29366,7 +29439,7 @@ index 0000000..aad1b39
 +}
 diff --git a/dm/third_party/dxbc/src/util/util_log.cpp b/dm/third_party/dxbc/src/util/util_log.cpp
 new file mode 100644
-index 0000000..e2dcfb8
+index 0000000000000000000000000000000000000000..e2dcfb803f9c64dddc48e83ea21c18bf15cdd8b9
 --- /dev/null
 +++ b/dm/third_party/dxbc/src/util/util_log.cpp
 @@ -0,0 +1,11 @@
@@ -29383,7 +29456,7 @@ index 0000000..e2dcfb8
 +}
 diff --git a/dm/third_party/dxbc/src/util/util_string.cpp b/dm/third_party/dxbc/src/util/util_string.cpp
 new file mode 100644
-index 0000000..9bb4b61
+index 0000000000000000000000000000000000000000..9bb4b611491f048bc84257e52e7b2725a331b2f1
 --- /dev/null
 +++ b/dm/third_party/dxbc/src/util/util_string.cpp
 @@ -0,0 +1,234 @@
@@ -29622,7 +29695,7 @@ index 0000000..9bb4b61
 +
 +}
 diff --git a/docs/advanced_settings.tsv b/docs/advanced_settings.tsv
-index a71c728..326fcf4 100644
+index a71c728b16e3d0f5aec2ec4127799a0da2353c34..326fcf4d30658dd66b9093af6aff302cca86a6d5 100644
 --- a/docs/advanced_settings.tsv
 +++ b/docs/advanced_settings.tsv
 @@ -139,6 +139,7 @@ DM_LSFG_DUMP	developer	Performance			text			both
@@ -29634,7 +29707,7 @@ index a71c728..326fcf4 100644
  DM_MARK_DRAWS	developer	Diagnostics			text			both						
  DM_MARK_KEYS_STOP	developer	Input			text			both						
 diff --git a/docs/env_switches.tsv b/docs/env_switches.tsv
-index 75cfa40..5def96a 100644
+index 75cfa40074c0facfcbb8dfa656c9b3ec4dac4ced..5def96ab11228c6a8f805ea0ed0353408eb05669 100644
 --- a/docs/env_switches.tsv
 +++ b/docs/env_switches.tsv
 @@ -137,6 +137,7 @@ DM_LSFG_DUMP	switch	`=<n>` (live; set another value to dump again) the next n ga
@@ -29647,7 +29720,7 @@ index 75cfa40..5def96a 100644
  DM_MARK_KEYS_STOP	switch	`1` drops the remaining `DM_KEYS` steps when `DM_MARK_DRAWS` logs its mark, so presses that only lead to the test scene stop there
 diff --git a/peanuts/docs/LSFG.md b/peanuts/docs/LSFG.md
 new file mode 100644
-index 0000000..74f1d7d
+index 0000000000000000000000000000000000000000..74f1d7de3b593cf1b2ba4ae9bb06f096d0a705a8
 --- /dev/null
 +++ b/peanuts/docs/LSFG.md
 @@ -0,0 +1,39 @@
@@ -29692,7 +29765,7 @@ index 0000000..74f1d7d
 +`LSFG_REQUIRE_VULKAN=1` makes a missing Vulkan setup a failure instead of a skip.
 diff --git a/peanuts/tests/lsfg/LsfgDllTest.java b/peanuts/tests/lsfg/LsfgDllTest.java
 new file mode 100644
-index 0000000..4e1b241
+index 0000000000000000000000000000000000000000..4e1b2415d6de113ddc26a86cecca0eecf1f7f15c
 --- /dev/null
 +++ b/peanuts/tests/lsfg/LsfgDllTest.java
 @@ -0,0 +1,14 @@
@@ -30227,7 +30300,7 @@ HcmV?d00001
 
 diff --git a/peanuts/tests/lsfg/fixtures.py b/peanuts/tests/lsfg/fixtures.py
 new file mode 100644
-index 0000000..d5c4966
+index 0000000000000000000000000000000000000000..d5c4966ee98fcb189618d700af842f33d67e5476
 --- /dev/null
 +++ b/peanuts/tests/lsfg/fixtures.py
 @@ -0,0 +1,235 @@
@@ -30468,7 +30541,7 @@ index 0000000..d5c4966
 +    return make_dll(res)
 diff --git a/peanuts/tests/lsfg/gen_dxbc.py b/peanuts/tests/lsfg/gen_dxbc.py
 new file mode 100644
-index 0000000..1ac9886
+index 0000000000000000000000000000000000000000..1ac988620eda143f313f9e7735f824505f98d8c3
 --- /dev/null
 +++ b/peanuts/tests/lsfg/gen_dxbc.py
 @@ -0,0 +1,21 @@
@@ -30495,7 +30568,7 @@ index 0000000..1ac9886
 +print("ok")
 diff --git a/peanuts/tests/lsfg/stub/vka.h b/peanuts/tests/lsfg/stub/vka.h
 new file mode 100644
-index 0000000..de3e475
+index 0000000000000000000000000000000000000000..de3e4752915c5e816f492166fee3f379c5f7a97c
 --- /dev/null
 +++ b/peanuts/tests/lsfg/stub/vka.h
 @@ -0,0 +1,61 @@
@@ -30562,7 +30635,7 @@ index 0000000..de3e475
 +int nxhost_framegen_status(char *buf, int n);
 diff --git a/peanuts/tests/lsfg/t_lsfg_dll.c b/peanuts/tests/lsfg/t_lsfg_dll.c
 new file mode 100644
-index 0000000..20feb2e
+index 0000000000000000000000000000000000000000..20feb2e1956ecbdebddfd0d073ac8ada17cb14aa
 --- /dev/null
 +++ b/peanuts/tests/lsfg/t_lsfg_dll.c
 @@ -0,0 +1,61 @@
@@ -30629,7 +30702,7 @@ index 0000000..20feb2e
 +}
 diff --git a/peanuts/tests/lsfg/t_lsfg_vk.c b/peanuts/tests/lsfg/t_lsfg_vk.c
 new file mode 100644
-index 0000000..3b2409a
+index 0000000000000000000000000000000000000000..3b2409afd93086191c249f1cd17370a77d54e313
 --- /dev/null
 +++ b/peanuts/tests/lsfg/t_lsfg_vk.c
 @@ -0,0 +1,338 @@
@@ -30973,7 +31046,7 @@ index 0000000..3b2409a
 +}
 diff --git a/peanuts/tests/lsfg/vulkan_harness.py b/peanuts/tests/lsfg/vulkan_harness.py
 new file mode 100644
-index 0000000..00db880
+index 0000000000000000000000000000000000000000..00db880d4092d16661ab862fb6b86e13df0a88a4
 --- /dev/null
 +++ b/peanuts/tests/lsfg/vulkan_harness.py
 @@ -0,0 +1,65 @@
@@ -31044,7 +31117,7 @@ index 0000000..00db880
 +    return True
 diff --git a/peanuts/tests/test_lsfg.py b/peanuts/tests/test_lsfg.py
 new file mode 100644
-index 0000000..8821cd2
+index 0000000000000000000000000000000000000000..8821cd20bf394834cbcb696d0ce00d9271b423c4
 --- /dev/null
 +++ b/peanuts/tests/test_lsfg.py
 @@ -0,0 +1,268 @@
@@ -31316,49 +31389,3 @@ index 0000000..8821cd2
 +
 +if __name__ == "__main__":
 +    main()
-
-
-diff --git a/dm/gfx/vk_android/vka_framegen.c b/dm/gfx/vk_android/vka_framegen.c
---- a/dm/gfx/vk_android/vka_framegen.c
-+++ b/dm/gfx/vk_android/vka_framegen.c
-@@ -258,3 +258,6 @@
-     // The window's frame rate: a shorter output period at once, a longer one only after it held for 2 s. DKB switches its own present interval between 1 and 2 (60 and
-     // 30 fps) many times a minute, and each switch would change the panel's mode (120 <-> 60 Hz); the generated frames are paced by hold, not by the panel's rate
-+    // For LSFG, the output target is the display refresh. The game's own FPS cap only controls how often source frames arrive.
-+    uint64_t rns = VKA_ENV("DM_VK_FG_REFRESH_CAP", 1) ? vka_refresh_ns() : 0;
-+    if (rns) target = (int)(1e9 / (double)rns + 0.5);
-     double want = target > 0 ? 1.0 / target : period / (mult < 2 ? 2 : mult > 4 ? 4 : mult), tnow = mono_s();
-@@ -290,7 +293,6 @@
-     F.pacer.decoupled = &nxhost_fps_decoupled && nxhost_fps_decoupled();   // the game's speed follows its measured rate (hle_fpslock.c sead_rate), not only held by the limiter
-     F.pacer.min_base = (float)VKA_ENV("DM_LSFG_MIN_FPS", 30);   // its floor (live)
-     // DM_VK_FG_REFRESH_CAP=0: no cap (a driver whose display timing reports a refresh the panel does not run at)
--    uint64_t rns = VKA_ENV("DM_VK_FG_REFRESH_CAP", 1) ? vka_refresh_ns() : 0;
-     uint64_t count = F.count;
-     // PEANUTS(upstream-candidate): break FIFO/display_timing slowdown feedback loop in vka_fg_pace_step
-     vka_fg_pace_out po = vka_fg_pace_step(&F.pacer, &F.count, &F.warm_streak, LSFG_MAX_GENERATIONS, mult, target, period, rns, mono_s(), F.prev_ng, acq_s, game_wait_s);
-
-diff --git a/dm/gfx/vk_android/vka_fg_pace.h b/dm/gfx/vk_android/vka_fg_pace.h
---- a/dm/gfx/vk_android/vka_fg_pace.h
-+++ b/dm/gfx/vk_android/vka_fg_pace.h
-@@ -38,7 +38,10 @@ static inline vka_fg_pace_out vka_fg_pace_step(lsfg_pacer *pacer, uint64_t *count, uint32_t *warm_streak,
-     size_t ng = o.warm && *warm_streak >= 2 ? plan.generations : 0;
-     if (ng > capacity) ng = capacity;
--    if (ng && rns && period > 0) {
-+    // The target-rate pacer distributes fractional output frames across source frames. A per-source-frame
-+    // refresh ceiling here truncated that distribution (for example 33 FPS on a 120 Hz display) and
-+    // could make generation stop even though the average target is within the display refresh.
-+    if (ng && rns && period > 0 && target <= 0) {
-         double gp = pacer->smoothed_interval > period ? pacer->smoothed_interval : period;
-         double n = gp * 1e9 / (double)rns;   // refreshes in a game frame (60 fps on 120.46 Hz: 2.01; on 60.00 Hz: 1.00)
-         size_t fit = n < 1.9 ? 0 : (size_t)(n + 0.1) - 1;
-         if (ng > fit) { ng = fit; o.capped = 1; pacer->issued = ng; }   // the pacer counts what was generated (its unloaded rate is measured on frames without)
-
-diff --git a/dm/gfx/vk_android/lsfg/lsfg_pacer.c b/dm/gfx/vk_android/lsfg/lsfg_pacer.c
---- a/dm/gfx/vk_android/lsfg/lsfg_pacer.c
-+++ b/dm/gfx/vk_android/lsfg/lsfg_pacer.c
-@@ -130,5 +130,9 @@
-     }
-     update_limit(p, now, 1.0f / p->smoothed_interval, target, ceiling);
-     size_t allowed = zmin(p->limit, ceiling);
-     float desired_outputs = p->smoothed_interval * target;
-     if (!allowed || desired_outputs <= 1.0f) { p->output_credit = 0; return none; }
