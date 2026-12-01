@@ -31353,4 +31353,3 @@ diff --git a/dm/gfx/vk_android/vka_fg_pace.h b/dm/gfx/vk_android/vka_fg_pace.h
          double n = gp * 1e9 / (double)rns;   // refreshes in a game frame (60 fps on 120.46 Hz: 2.01; on 60.00 Hz: 1.00)
          size_t fit = n < 1.9 ? 0 : (size_t)(n + 0.1) - 1;
          if (ng > fit) { ng = fit; o.capped = 1; pacer->issued = ng; }   // the pacer counts what was generated (its unloaded rate is measured on frames without)
-@@ -0,0 +0,0 @@
