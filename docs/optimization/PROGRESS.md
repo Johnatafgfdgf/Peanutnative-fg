@@ -15,7 +15,9 @@
 - `sh peanuts/scripts/check-runtime-profile.sh`: compiler/runtime equivalence passed for 173 source profiles and is checked again in CI.
 - `LSFG_REQUIRE_VULKAN=1 python3 peanuts/tests/test_lsfg.py`: validates actual software Vulkan recording and submits with synthetic fixtures. It checks idle dispatch count, recovery, fixed x2/x3/x4 output, flow/size changes, rejection and failed-submission recovery.
 - `python3 -m unittest discover -s tools`: four display-trace analysis tests passed.
-- The first experimental CI run 46700483345 built the ARM64 APK, passed the tests, compared all 87 packaged runtime profile bytes and uploaded the artifact. A subsequent commit tightens the hard-cap idle path, so use the artifact of the most recent successful run.
+- [CI run 46702629495](https://github.com/Johnatafgfdgf/Peanutnative-fg/actions/runs/46702629495) passed both jobs on code revision `207d7d1`. It compiled the ARM64 APK, verified all 87 packaged profiles byte for byte and uploaded [peanuts-next-apk](https://github.com/Johnatafgfdgf/Peanutnative-fg/actions/runs/46702629495/artifacts/15515039622).
+- The local Peanuts suite completed across 83 test files, including LSFG. Four individual cases were skipped by the existing test fixtures. Three files initially lacked the pinned lz4 dependency and passed after installing it and rerunning.
+- Reverting the idle beta check caused the regression to count 34 instead of 29 dispatches. Suspending after the first capped frame instead of the third failed the cadence-boundary regression.
 
 ## Next device run
 
