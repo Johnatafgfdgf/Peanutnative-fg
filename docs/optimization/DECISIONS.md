@@ -1,7 +1,7 @@
 # Decisions
 
 - Keep the existing ARM64 guest execution and Vulkan replay for this milestone. The log implicates several intervals in presentation and GPU work. A Rust port of the same submissions, dependencies and shader passes would preserve those costs. Reassess Rust at a measured ownership or concurrency boundary, with a C ABI and comparable tests.
-- Preserve mipmap and alpha history for idle frames in fractional generation. Skip beta unless output is recorded. If the fixed refresh ceiling blocks all outputs, skip submission and require two submitted alpha predecessors before resuming interpolation.
+- Preserve mipmap and alpha history for idle frames in fractional generation. Skip beta unless output is recorded. If the fixed refresh ceiling blocks three consecutive frames, skip submission and require two submitted alpha predecessors before resuming interpolation.
 - Use the Android game-compatible surface rate vote. Android can override high refresh requests due to device policy, thermal conditions and display mode preferences. See https://developer.android.com/games/optimize/display-refresh-rate-change and https://developer.android.com/media/optimize/performance/frame-rate.
 - Keep full-profile packaging and publish experimental builds as Actions artifacts.
 

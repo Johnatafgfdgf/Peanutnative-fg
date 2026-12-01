@@ -1101,7 +1101,7 @@ index 9cd4c9b59b975b839655b1a2bdcafa457cdb6f9b..8aa2c1e9b94856193d43dc7582c9fe40
  
  // The GPU's busy time a frame, averaged over up to 32 recent frames whose time is in (vka_exec.c reads two timestamps per submission; a frame's time is in 8 frames
 diff --git a/dm/gfx/vk_android/vka_framegen.c b/dm/gfx/vk_android/vka_framegen.c
-index faf84990dd201014dbab9edb2d85bcc1de72c88d..63864e4d33356910afd44676888a1a5bcb4ffd98 100644
+index faf84990dd201014dbab9edb2d85bcc1de72c88d..81115b0aeaf0441d076a14a9d4c5319429d3704f 100644
 --- a/dm/gfx/vk_android/vka_framegen.c
 +++ b/dm/gfx/vk_android/vka_framegen.c
 @@ -3,7 +3,9 @@
@@ -1133,7 +1133,12 @@ index faf84990dd201014dbab9edb2d85bcc1de72c88d..63864e4d33356910afd44676888a1a5b
  }
  
  int nxhost_framegen_status(char *buf, int n) {
-@@ -66,44 +68,107 @@ enum { NFG = 3 };
+@@ -62,48 +64,111 @@ int vka_fg_frame(uint64_t serial, const int *crop, double period, uint64_t fence
+     return 0;
+ }
+ #else
+-enum { NFG = 3 };
++enum { NFG = 3, CAP_PAUSE_FRAMES = 3 };
  static struct {
      int state;                         // 0 not tried, 1 ready (modules loaded), -1 unavailable
      lsfg_modules mods;
@@ -1145,7 +1150,7 @@ index faf84990dd201014dbab9edb2d85bcc1de72c88d..63864e4d33356910afd44676888a1a5b
      VkCommandPool pool; struct { VkCommandBuffer cb; VkFence fence; vka_img *held; } fr[NFG]; unsigned fi;
 -    lsfg_pacer pacer; uint64_t count; uint32_t warm_streak; size_t prev_ng;   // PEANUTS(upstream-candidate): prev_ng
 +    lsfg_pacer pacer; uint64_t count; uint32_t warm_streak; size_t prev_ng;
-+    unsigned history;   // Consecutive submitted alpha updates, capped at the two predecessors needed by beta.
++    unsigned history, capped_streak;   // Beta needs two submitted alpha predecessors.
      double out_period, longer_since;   // the output period the window's frame rate is set for, and since when a longer one is wanted
  } F;
  
@@ -1259,7 +1264,7 @@ index faf84990dd201014dbab9edb2d85bcc1de72c88d..63864e4d33356910afd44676888a1a5b
          F.out[i] = NULL;
      }
 -    lsfg_pacer_reset(&F.pacer); F.count = 0; F.warm_streak = 0; F.prev_ng = 0; F.out_period = 0; F.longer_since = 0;   // PEANUTS(upstream-candidate)
-+    lsfg_pacer_reset(&F.pacer); F.count = 0; F.warm_streak = 0; F.prev_ng = 0; F.history = 0; F.out_period = 0; F.longer_since = 0;
++    lsfg_pacer_reset(&F.pacer); F.count = 0; F.warm_streak = 0; F.prev_ng = 0; F.history = 0; F.capped_streak = 0; F.out_period = 0; F.longer_since = 0;
  }
  
  // An output as a vka_img, so the present shows it as it shows the window texture (blit or the rotated copy) and keeps it alive while it reads it
@@ -1334,7 +1339,7 @@ index faf84990dd201014dbab9edb2d85bcc1de72c88d..63864e4d33356910afd44676888a1a5b
      *out_period = F.out_period;
      vka_img *im = vka_tex_acquire(serial);
 -    if (!im) return 0;
-+    if (!im) { F.history = 0; F.prev_ng = 0; return 0; }
++    if (!im) { F.history = 0; F.capped_streak = 0; F.prev_ng = 0; return 0; }
      int cx = 0, cy = 0, cw = (int)im->w, ch = (int)im->h;
      if (crop && crop[2] > 0 && crop[3] > 0) { cx = crop[0]; cy = crop[1]; cw = crop[2]; ch = crop[3]; }
      if (im->rsc && crop && crop[2] > 0 && crop[3] > 0 && !vka_rs_rect(im, &cx, &cy, &cw, &ch)) { cx = cy = 0; cw = (int)im->w; ch = (int)im->h; }   // PEANUTS: DM_RES_SCALE: the crop in a scaled window texture's pixels (the chain is then made at that size, as the present reads it)
@@ -1342,7 +1347,7 @@ index faf84990dd201014dbab9edb2d85bcc1de72c88d..63864e4d33356910afd44676888a1a5b
      if (!im->inited || im->aspect != VK_IMAGE_ASPECT_COLOR_BIT || im->f.kind || im->samples != 1 || !(fp.optimalTilingFeatures & VK_FORMAT_FEATURE_BLIT_SRC_BIT) || cw <= 0 || ch <= 0) {
          VRED_ONCE("frame generation: window texture serial %llu (format %#x) cannot be copied into the chain: not generating", (unsigned long long)im->serial, im->d.format);
 -        vka_tex_drop(im); F.warm_streak = 0; atomic_store(&g_state, 2); vka_fps_fg(2, 1); return 0;
-+        F.st.unsupported++; vka_tex_drop(im); F.history = 0; F.prev_ng = 0; F.warm_streak = 0; atomic_store(&g_state, 2); reason("%s", "on, this picture's format cannot be copied: not generating"); vka_fps_fg(2, 1); return 0;
++        F.st.unsupported++; vka_tex_drop(im); F.history = 0; F.capped_streak = 0; F.prev_ng = 0; F.warm_streak = 0; atomic_store(&g_state, 2); reason("%s", "on, this picture's format cannot be copied: not generating"); vka_fps_fg(2, 1); return 0;
      }
      // A window texture over an image of another format: copied bit for bit (both 32-bit formats, one sample) into the RGBA8 input (lsfg_chain.c LSFG_FORMAT), so the chain reads it in its own format.
      // Any other format has no such copy into the input: no frame generated
@@ -1351,7 +1356,7 @@ index faf84990dd201014dbab9edb2d85bcc1de72c88d..63864e4d33356910afd44676888a1a5b
          VRED_ONCE("frame generation: window texture serial %llu (NVN format %#x, VkFormat %d) shares an image of VkFormat %d (owner serial %llu) and cannot be copied into the chain in its own format: not generating",
                    (unsigned long long)serial, format, wv, im->f.vk, (unsigned long long)im->serial);
 -        vka_tex_drop(im); F.warm_streak = 0; atomic_store(&g_state, 2); vka_fps_fg(2, 1); return 0;
-+        F.st.unsupported++; vka_tex_drop(im); F.history = 0; F.prev_ng = 0; F.warm_streak = 0; atomic_store(&g_state, 2); reason("%s", "on, this picture's format cannot be copied: not generating"); vka_fps_fg(2, 1); return 0;
++        F.st.unsupported++; vka_tex_drop(im); F.history = 0; F.capped_streak = 0; F.prev_ng = 0; F.warm_streak = 0; atomic_store(&g_state, 2); reason("%s", "on, this picture's format cannot be copied: not generating"); vka_fps_fg(2, 1); return 0;
      }
      if (wv) { static int told; if (!told++) VLOG("frame generation: window texture serial %llu (NVN format %#x, VkFormat %d) shares an image of VkFormat %d (owner serial %llu): copied in its own format",
                                                  (unsigned long long)serial, format, wv, im->f.vk, (unsigned long long)im->serial); }
@@ -1378,7 +1383,7 @@ index faf84990dd201014dbab9edb2d85bcc1de72c88d..63864e4d33356910afd44676888a1a5b
      { static int was_thr, nthr;
        if (po.throttled && (!was_thr || nthr < 4) && nthr < 16) {
            nthr++;
-@@ -304,14 +403,35 @@ int vka_fg_frame(uint64_t serial, const int *crop, double period, uint64_t fence
+@@ -304,14 +403,39 @@ int vka_fg_frame(uint64_t serial, const int *crop, double period, uint64_t fence
        }
        was_thr = po.throttled; }
  
@@ -1387,7 +1392,11 @@ index faf84990dd201014dbab9edb2d85bcc1de72c88d..63864e4d33356910afd44676888a1a5b
 +    if (F.first_submit_ns && !F.first_done && F.fr[F.first_k].fence && vk.vkGetFenceStatus(V.dev, F.fr[F.first_k].fence) == VK_SUCCESS) {
 +        F.first_done = 1; VLOG("frame generation: first generated frame(s) completed by the GPU (seen %.1f ms after submission)", (now_ns() - F.first_submit_ns) / 1e6);
 +    }
-+    if (!po.warm || (po.capped && !po.ng)) {
++    // Brief misses near the threshold need history for the next eligible frame.
++    if (po.capped && !po.ng) {
++        if (F.capped_streak < CAP_PAUSE_FRAMES) F.capped_streak++;
++    } else F.capped_streak = 0;
++    if (!po.warm || F.capped_streak == CAP_PAUSE_FRAMES) {
 +        F.history = 0;
 +        F.pacer.issued = 0;
 +        vka_tex_drop(im);
@@ -1416,7 +1425,7 @@ index faf84990dd201014dbab9edb2d85bcc1de72c88d..63864e4d33356910afd44676888a1a5b
      if (F.fr[k].held) { vka_tex_drop(F.fr[k].held); F.fr[k].held = NULL; }
      vk.vkResetFences(V.dev, 1, &F.fr[k].fence);
      VkCommandBuffer cb = F.fr[k].cb; vk.vkResetCommandBuffer(cb, 0);
-@@ -325,34 +445,32 @@ int vka_fg_frame(uint64_t serial, const int *crop, double period, uint64_t fence
+@@ -325,34 +449,32 @@ int vka_fg_frame(uint64_t serial, const int *crop, double period, uint64_t fence
          VkImageBlit b = {{VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1}, {{cx, cy, 0}, {cx + cw, cy + ch, 1}}, {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1}, {{0, 0, 0}, {cw, ch, 1}}};
          vk.vkCmdBlitImage(cb, im->img, VK_IMAGE_LAYOUT_GENERAL, lsfg_chain_input(F.chain, count), VK_IMAGE_LAYOUT_GENERAL, 1, &b, VK_FILTER_NEAREST);
      }
@@ -31079,10 +31088,10 @@ index 0000000000000000000000000000000000000000..20feb2e1956ecbdebddfd0d073ac8ada
 +}
 diff --git a/peanuts/tests/lsfg/t_lsfg_vk.c b/peanuts/tests/lsfg/t_lsfg_vk.c
 new file mode 100644
-index 0000000000000000000000000000000000000000..4dc290fdf37e96fa899c386d4165c09ecf5f54e9
+index 0000000000000000000000000000000000000000..b4cc8349d4af2895b91c6a3ec009f176abe77fb5
 --- /dev/null
 +++ b/peanuts/tests/lsfg/t_lsfg_vk.c
-@@ -0,0 +1,358 @@
+@@ -0,0 +1,367 @@
 +// The real vka_framegen.c, lsfg_chain.c and lsfg_dll.c on a PC's Vulkan device (Mesa's software lavapipe in the tests), with the Khronos validation layer and its
 +// synchronization validation: any message of severity error fails the run. The shaders are the synthetic ones (fixtures.py): generate writes
 +// mix(previous, current, timestamp), so each generated frame is checked pixel by pixel against the two game frames it lies between. This checks the plumbing around
@@ -31229,7 +31238,7 @@ index 0000000000000000000000000000000000000000..4dc290fdf37e96fa899c386d4165c09e
 +// ---------- A run of game frames through vka_fg_frame ----------
 +typedef struct { int frames, generating, generated, state; unsigned idle_dispatches, idle_work_frames; char reason[400]; } run_t;
 +static uint64_t g_frame;
-+static run_t run(int frames, double period, int check) {
++static run_t run_cadence(int frames, double period, double jitter, int check) {
 +    static uint64_t frame_time = 1000000000ull;
 +    run_t r = {0};
 +    double hold, outp;
@@ -31238,7 +31247,8 @@ index 0000000000000000000000000000000000000000..4dc290fdf37e96fa899c386d4165c09e
 +        game_draw(n);
 +        vka_img *gen[VKA_FG_MAX];
 +        // Present fixtures at known intervals. Lavapipe execution and validation still run on the real queue.
-+        g_test_time = frame_time += (uint64_t)(period * 1e9 + 0.5);
++        double measured_period = period + (i % 2 ? jitter : -jitter);
++        g_test_time = frame_time += (uint64_t)(measured_period * 1e9 + 0.5);
 +        g_dispatches = 0;
 +        int ng = vka_fg_frame(n, NULL, period, g_timeline, 0, 0, 0, gen, &hold, &outp);
 +        g_test_time = 0;
@@ -31264,6 +31274,7 @@ index 0000000000000000000000000000000000000000..4dc290fdf37e96fa899c386d4165c09e
 +    r.state = nxhost_framegen_status(r.reason, sizeof r.reason);
 +    return r;
 +}
++static run_t run(int frames, double period, int check) { return run_cadence(frames, period, 0, check); }
 +static void off(void) {
 +    nxhost_framegen_set(0, 2, 0, 0);
 +    vka_img *gen[VKA_FG_MAX]; double h, o;
@@ -31406,11 +31417,18 @@ index 0000000000000000000000000000000000000000..4dc290fdf37e96fa899c386d4165c09e
 +    r = run(90, 1.0 / 60, 0);
 +    CHECK(r.generated == 0 && r.state == 2 && g_fg_state == 2 && strstr(r.reason, "no refresh left"), "60 on 60: %d generated, state %d (%s)", r.generated, r.state, r.reason);
 +    CHECK(r.idle_dispatches == 29, "idle chain should record mipmaps and alpha only: %u dispatches", r.idle_dispatches);
-+    CHECK(r.idle_work_frames == 1, "the hard refresh cap should stop optional GPU work after the first history update: %u frames", r.idle_work_frames);
++    CHECK(r.idle_work_frames == 3, "the hard refresh cap should stop optional GPU work after the grace period: %u frames", r.idle_work_frames);
 +    r = run(30, P, 1);
 +    CHECK(r.generating >= 5, "generation did not resume after rebuilding alpha history");
 +    off();
 +    printf("  60 fps on 60 Hz: not generating, reason reported: ok\n");
++
++    nxhost_framegen_set(1, 2, 0, 100);
++    r = run_cadence(48, 0.03165, 0.001, 1);
++    CHECK(r.generating >= 10 && r.generating < 38 && r.idle_work_frames >= 10,
++          "alternating eligibility must keep enough alpha history: %d generated, %u idle history updates",
++          r.generating, r.idle_work_frames);
++    off();
 +
 +    // 6. Odd sizes, automatic and reduced flow, a size change while running
 +    nxhost_framegen_set(1, 2, 0, 0); game_make(333, 187); r = run(90, P, 1); CHECK(r.generating >= 5, "333x187: %d", r.generating);
