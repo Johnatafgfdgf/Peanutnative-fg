@@ -31318,11 +31318,10 @@ index 0000000..8821cd2
 +    main()
 
 
-# Keep frame generation paced to the physical display refresh, not the game's FPS cap.
 diff --git a/dm/gfx/vk_android/vka_framegen.c b/dm/gfx/vk_android/vka_framegen.c
 --- a/dm/gfx/vk_android/vka_framegen.c
 +++ b/dm/gfx/vk_android/vka_framegen.c
-@@ -258,6 +258,9 @@
+@@ -258,3 +258,6 @@
      // The window's frame rate: a shorter output period at once, a longer one only after it held for 2 s. DKB switches its own present interval between 1 and 2 (60 and
      // 30 fps) many times a minute, and each switch would change the panel's mode (120 <-> 60 Hz); the generated frames are paced by hold, not by the panel's rate
 +    // For LSFG, the output target is the display refresh. The game's own FPS cap only controls how often source frames arrive.
@@ -31341,7 +31340,7 @@ diff --git a/dm/gfx/vk_android/vka_framegen.c b/dm/gfx/vk_android/vka_framegen.c
 diff --git a/dm/gfx/vk_android/vka_fg_pace.h b/dm/gfx/vk_android/vka_fg_pace.h
 --- a/dm/gfx/vk_android/vka_fg_pace.h
 +++ b/dm/gfx/vk_android/vka_fg_pace.h
-@@ -38,7 +38,10 @@ static inline vka_fg_pace_out vka_fg_pace_step(lsfg_pacer *pacer, uint64_t *count, uint32_t *warm_streak,
+@@ -38,3 +38,5 @@ static inline vka_fg_pace_out vka_fg_pace_step(lsfg_pacer *pacer, uint64_t *count, uint32_t *warm_streak,
      size_t ng = o.warm && *warm_streak >= 2 ? plan.generations : 0;
      if (ng > capacity) ng = capacity;
 -    if (ng && rns && period > 0) {
@@ -31357,7 +31356,7 @@ diff --git a/dm/gfx/vk_android/vka_fg_pace.h b/dm/gfx/vk_android/vka_fg_pace.h
 diff --git a/dm/gfx/vk_android/lsfg/lsfg_pacer.c b/dm/gfx/vk_android/lsfg/lsfg_pacer.c
 --- a/dm/gfx/vk_android/lsfg/lsfg_pacer.c
 +++ b/dm/gfx/vk_android/lsfg/lsfg_pacer.c
-@@ -130,6 +130,9 @@
+@@ -130,5 +130,8 @@
      }
      update_limit(p, now, 1.0f / p->smoothed_interval, target, ceiling);
 +    // In display-refresh target mode, keep the configured generation capacity available.
